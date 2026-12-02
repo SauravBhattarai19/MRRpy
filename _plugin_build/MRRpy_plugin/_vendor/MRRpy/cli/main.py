@@ -71,7 +71,7 @@ def _cmd_init_config(args):
         path = save_yaml(Config(), args.output, full=not args.short,
                          source="MRRpy init-config")
     print(f"Template config written to: {path}")
-    print("Edit at least DEM_PATH, OUTPUT_POINT, TARGET_CRS_EPSG and OUTPUT_DIR, then:")
+    print("Edit at least DEM_PATH, OUTPUT_POINT and OUTPUT_DIR, then:")
     print(f"  MRRpy validate -c {path}")
     print(f"  MRRpy run -c {path}")
     print("Prefer answering questions?  MRRpy wizard")

@@ -32,7 +32,8 @@ MRRpy init-config -i -o my_run.yaml        # = MRRpy wizard
 
 Writes every parameter at its default, grouped by topic, each with a
 plain-language explanation, its choices and when it applies. At minimum set
-`DEM_PATH`, `OUTPUT_POINT`, `TARGET_CRS_EPSG`, and `OUTPUT_DIR`.
+`DEM_PATH`, `OUTPUT_POINT` and `OUTPUT_DIR`; the map projection
+`TARGET_CRS_EPSG` is chosen for you (`auto`, the UTM zone of the outlet).
 
 ### `explain` — what does a setting do?
 

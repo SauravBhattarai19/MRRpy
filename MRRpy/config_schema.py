@@ -321,8 +321,9 @@ PARAMS = [
       "27.6322, 85.2933.", "latlon", unit="latitude, longitude",
       when=(("MODEL_AREA", In("watershed")),), example=(28.0, 84.5)),
     P("TARGET_CRS_EPSG", "project", "Map projection for the model grid",
-      "A projected coordinate system in metres, as an EPSG code. The UTM zone "
-      "of your outlet is a safe choice, and MRRpy suggests it for you.",
+      "A projected coordinate system in metres, as an EPSG code. On 'auto' "
+      "MRRpy uses the UTM zone of your outlet, which is a safe choice almost "
+      "everywhere; set a code only if you need a particular national grid.",
       "crs", example="EPSG:32644"),
     P("OUTPUT_DIR", "project", "Results folder",
       "Where every output is written. It is created if it does not exist.",
@@ -1429,6 +1430,8 @@ def _parse_datetime(s):
 
 def _parse_crs(s):
     s = s.strip()
+    if s.lower() in ("auto", ""):
+        return "auto"
     if re.fullmatch(r"\d{4,6}", s):
         s = f"EPSG:{s}"
     if re.fullmatch(r"(?i)epsg:\d{4,6}", s):
@@ -1700,6 +1703,21 @@ def _format_point(pt, p):
 # ═════════════════════════════════════════════════════════════════════════════
 # Small helpers shared by the front-ends
 # ═════════════════════════════════════════════════════════════════════════════
+def crs_reference_point(values):
+    """(lat, lon) a map projection is chosen from: the outlet, or the DEM's
+    centre when the whole DEM is modelled (or no outlet is set yet); None."""
+    pt = None
+    if values.get("MODEL_AREA") != "whole_dem":
+        pt = values.get("OUTPUT_POINT")
+    if not pt:
+        pt = _dem_centre(values)
+    try:
+        lat, lon = (float(v) for v in pt)
+    except (TypeError, ValueError):
+        return None
+    return lat, lon
+
+
 def suggest_crs(values):
     """(EPSG string, reason) for the UTM zone of the outlet — or, when the
     whole DEM is modelled, of the DEM's centre — or (None, '')."""

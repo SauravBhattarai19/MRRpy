@@ -6,13 +6,19 @@ every other map you give (rasters, gauge files) can be in any projection; MRRpy
 reprojects them to this one.
 
 !!! info "Where to set it"
-    Notebook form: step **2 Coordinate system** (one click fills in your outlet's
-    UTM zone) · Wizard: part **1 Basin, terrain and results folder** (it suggests
+    Notebook form: step **2 Coordinate system** (leave it on `auto`, or one click
+    fills in your outlet's UTM zone) · Wizard: part **1 Basin, terrain and results folder** (it suggests
     the UTM zone) · QGIS: tab **1 · DEM & Watershed**, *Target CRS*.
 
 ## 2.1 Map projection
 
-The safe choice is the **UTM zone that contains your basin**. Its EPSG code is
+**You can leave this alone.** `TARGET_CRS_EPSG` is `auto` by default: MRRpy uses
+the UTM zone of your outlet (of the DEM's centre when the whole DEM is modelled)
+and tells you which one it chose. Set a code yourself only when you need a
+particular projection, such as a national grid.
+
+The safe choice, and the one `auto` makes, is the **UTM zone that contains your
+basin**. Its EPSG code is
 
 $$
 \text{EPSG} = \begin{cases} 32600 + \text{zone} & \text{north of the equator} \\ 32700 + \text{zone} & \text{south of the equator} \end{cases}
@@ -29,6 +35,10 @@ $$
 A national projection in metres (for example `EPSG:5070` for the contiguous
 USA) works as well. Don't use a geographic system such as `EPSG:4326`: its unit
 is the degree, not the metre.
+
+`MRRpy validate` also stops a projection made for another part of the world, such
+as one copied from an example: a UTM zone more than one zone away from your
+outlet would distort the whole grid without any other warning.
 
 <!-- settings: TARGET_CRS_EPSG -->
 

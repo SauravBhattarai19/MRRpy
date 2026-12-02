@@ -15,6 +15,7 @@ import textwrap
 
 from .. import config_schema as S
 from ..config import Config
+from ..utils.crs import is_auto
 
 _WIDTH = 79
 
@@ -226,13 +227,18 @@ def describe_run(cfg):
                    f"{_fmt(w)} to {_fmt(e)}, latitude {_fmt(s)} to {_fmt(n)}.")
     else:
         out.append("Terrain: not set yet — give a DEM file or an area to download.")
+    grid_crs = v["TARGET_CRS_EPSG"]
+    if is_auto(grid_crs):
+        epsg, _why = S.suggest_crs(v)
+        grid_crs = (f"the UTM zone of the {'DEM centre' if v['MODEL_AREA'] == 'whole_dem' else 'outlet'}"
+                    + (f" ({epsg})" if epsg else ""))
     if v["MODEL_AREA"] == "whole_dem":
         out.append(f"Area: the whole DEM, no outlet — water leaves where it flows off "
-                   f"the DEM edge; the grid uses {v['TARGET_CRS_EPSG']}.")
+                   f"the DEM edge; the grid uses {grid_crs}.")
     else:
         lat, lon = v["OUTPUT_POINT"]
         out.append(f"Outlet: latitude {_fmt(lat)}, longitude {_fmt(lon)}; the grid uses "
-                   f"{v['TARGET_CRS_EPSG']}.")
+                   f"{grid_crs}.")
 
     # Rain
     m = v["PRECIP_METHOD"]

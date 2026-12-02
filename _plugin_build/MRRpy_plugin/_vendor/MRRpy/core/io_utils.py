@@ -105,7 +105,8 @@ def routing_grid_crs(cfg):
     """
     CRS of the routing grid, read from the actual DEM file (``ROUTING_DEM_PATH``,
     else ``DEM_PATH``) so coordinate transforms match the grid the model runs on.
-    Falls back to ``cfg.TARGET_CRS_EPSG`` when no DEM file is available yet.
+    Falls back to ``cfg.TARGET_CRS_EPSG`` when no DEM file is available yet
+    (chosen from the outlet first when it is ``"auto"``).
     """
     for attr in ('ROUTING_DEM_PATH', 'DEM_PATH'):
         path = getattr(cfg, attr, '') or ''
@@ -113,4 +114,7 @@ def routing_grid_crs(cfg):
             with rasterio.open(path) as src:
                 if src.crs is not None:
                     return src.crs.to_string()
-    return getattr(cfg, 'TARGET_CRS_EPSG', 'EPSG:4326')
+    from ..utils.crs import is_auto, resolve_target_crs
+    if is_auto(getattr(cfg, 'TARGET_CRS_EPSG', None)):
+        return resolve_target_crs(cfg, log=lambda line: None)
+    return cfg.TARGET_CRS_EPSG

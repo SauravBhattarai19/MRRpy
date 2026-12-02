@@ -67,7 +67,9 @@ def stage_process_dem(cfg, log=print):
     all Earth Engine access happens here in the orchestration layer.
     """
     from .core import dem_processing
+    from .utils.crs import resolve_target_crs
 
+    resolve_target_crs(cfg, log=log)          # "auto" → the outlet's UTM zone
     if not cfg.DEM_PATH and getattr(cfg, "DEM_BOUNDS_WGS84", None):
         from .gee.dem_gee import download_dem
 

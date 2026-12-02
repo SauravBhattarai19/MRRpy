@@ -1151,7 +1151,9 @@ def main(cfg):
         models every valid DEM cell — see ``use_whole_dem``.
     """
     dem_path            = cfg.DEM_PATH
-    target_crs_epsg     = cfg.TARGET_CRS_EPSG
+    from ..utils.crs import resolve_target_crs
+
+    target_crs_epsg     = resolve_target_crs(cfg)     # "auto" → the outlet's UTM zone
     output_point_latlon = cfg.OUTPUT_POINT
     output_dir          = cfg.OUTPUT_DIR
     engine              = getattr(cfg, 'DELINEATION_ENGINE', 'pyflwdir')

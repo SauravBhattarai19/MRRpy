@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Map projection chosen for you** ([#9](https://github.com/SauravBhattarai19/MRRpy/issues/9)).
+  `TARGET_CRS_EPSG` now defaults to `auto`: when the run starts, MRRpy picks the
+  UTM zone of the outlet (of the DEM's centre for a whole-DEM run, with pyproj),
+  says which one it chose, and uses it for the whole run. An EPSG code still
+  works as before. Runs whose outlet lies in UTM zone 45N (the old default,
+  `EPSG:32645`) give the same results.
+- `validate()` stops a projection made for another part of the world (more than
+  one UTM zone from the outlet), such as one copied from an example, and
+  suggests the right one.
+
 ## 1.0.0 — 2026-11-09
 
 ### Added

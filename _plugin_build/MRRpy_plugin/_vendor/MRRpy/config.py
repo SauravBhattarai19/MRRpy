@@ -161,7 +161,10 @@ class Config:
     # set e.g. 100.0 to area-average to a coarser grid at download time.
     DEM_SCALE_M = None
 
-    TARGET_CRS_EPSG: str = "EPSG:32645"
+    # Map projection of the model grid: an EPSG code of a projection in metres,
+    # or "auto" (default) = the UTM zone of the outlet (of the DEM's centre when
+    # the whole DEM is modelled).  Resolved when the run starts (utils/crs.py).
+    TARGET_CRS_EPSG: str = "auto"
 
     # Which cells are modelled:
     #   'watershed' – everything upstream of OUTPUT_POINT (delineated basin)
@@ -747,6 +750,14 @@ class Config:
                 )
         elif not os.path.exists(self.DEM_PATH):
             errors.append(f"DEM_PATH not found: '{self.DEM_PATH}'")
+
+        # A projection made for another part of the world (often one copied from
+        # an example) distorts the whole grid without any error.
+        from .config_schema import crs_reference_point, values_of
+        from .utils.crs import crs_mismatch
+        problem = crs_mismatch(self.TARGET_CRS_EPSG, crs_reference_point(values_of(self)))
+        if problem:
+            errors.append(problem)
 
         try:
             from .core.routing.surface import hydraulic_geometry_coeffs

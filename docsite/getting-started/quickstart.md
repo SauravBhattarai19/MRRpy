@@ -38,7 +38,7 @@ Pick the way you like to work; all of them make the same run.
     Or write the file yourself, starting from a commented template:
 
     ```bash
-    MRRpy init-config --short -o run.yaml   # then set DEM_PATH, OUTPUT_POINT, TARGET_CRS_EPSG
+    MRRpy init-config --short -o run.yaml   # then set DEM_PATH, OUTPUT_POINT, OUTPUT_DIR
     MRRpy validate -c run.yaml              # checks it and says what the run will do
     MRRpy run -c run.yaml
     ```
@@ -51,7 +51,6 @@ Pick the way you like to work; all of them make the same run.
     cfg = Config(
         DEM_PATH="dem.tif",
         OUTPUT_POINT=(27.632, 85.293),   # (latitude, longitude) of the outlet
-        TARGET_CRS_EPSG="EPSG:32645",    # a projection in metres: your UTM zone
         OUTPUT_DIR="results/",
         RAIN_INTENSITY_MM_HR=20.0,       # a design storm: 20 mm/h …
         RAIN_DURATION_HOURS=3.0,         # … for 3 hours
