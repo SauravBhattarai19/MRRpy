@@ -46,6 +46,8 @@ dependencies = [
     "affine<3",   # pyflwdir numba kernels (dem_adjust) cannot type affine>=3
     "fiona",
     "pyyaml",
+    "xarray",    # gridded rain from NetCDF files (PRECIP_METHOD='gridded')
+    "netCDF4",   # the NetCDF reader xarray uses (NetCDF-3 and NetCDF-4/HDF5)
 ]
 
 [project.optional-dependencies]

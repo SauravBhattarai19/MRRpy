@@ -70,6 +70,11 @@ REQUIRED = [
 OPTIONAL = [
     ("yaml",       "pyyaml",          "load / save .yaml config files"),
     ("ee",         "earthengine-api", "IMERG / SERVES / LULC / LCZ / GCN250 (Earth Engine)"),
+    # Core dependencies of the pip package, but optional here: only gridded rain
+    # from NetCDF files needs them, and netCDF4 brings its own HDF5 library,
+    # which QGIS (with its own HDF5) should load only when asked to.
+    ("xarray",     "xarray",          "gridded rain from NetCDF files"),
+    ("netCDF4",    "netCDF4",         "gridded rain from NetCDF files (the file reader)"),
 ]
 
 

@@ -22,7 +22,9 @@ Inputs (key ones — all config.py parameters are exposed)
                     (HAND) or a 2D flood simulation over one area
   INUNDATION_AREA : west, south, east, north (degrees) — the area to map / simulate
   PRECIP_METHOD   : uniform | thiessen | idw | imerg_thiessen | imerg_idw
-                    | openmeteo_thiessen | openmeteo_idw
+                    | openmeteo_thiessen | openmeteo_idw | gridded
+  GRID_FILES      : gridded rain — NetCDF file(s), a folder of GeoTIFFs, or a
+                    pattern such as rain/*.tif (several joined with ";")
   RUNOFF_SOURCE   : none | coefficient | raster | scs_cn | physical
   ROUTING_SCHEME  : kinematic | diffusive | muskingum | dynamic | diffusive_implicit
   BACKEND         : cpu | gpu
@@ -81,6 +83,13 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
     RAIN_DURATION = "RAIN_DURATION"
     GAUGE_FILE = "GAUGE_FILE"
     TS_FILE = "TS_FILE"
+    GRID_FILES = "PRECIP_GRID_FILES"
+    GRID_VARIABLE = "PRECIP_GRID_VARIABLE"
+    GRID_UNITS = "PRECIP_GRID_UNITS"
+    GRID_TIME_STAMP = "PRECIP_GRID_TIME_STAMP"
+    GRID_RUNNING_TOTAL = "PRECIP_GRID_RUNNING_TOTAL"
+    GRID_TIME_FORMAT = "PRECIP_GRID_TIME_FORMAT"
+    GRID_CRS = "PRECIP_GRID_CRS"
 
     # Runoff
     RUNOFF_SOURCE = "RUNOFF_SOURCE"
@@ -133,8 +142,12 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
     # Output
     HYDROGRAPH_CSV = "HYDROGRAPH_CSV"
 
-    _PRECIP_OPTIONS = ["uniform", "thiessen", "idw", "imerg_thiessen", "imerg_idw",
-                       "openmeteo_thiessen", "openmeteo_idw"]
+    _PRECIP_OPTIONS = core_choices(
+        "PRECIP_METHOD", ["uniform", "thiessen", "idw", "imerg_thiessen", "imerg_idw",
+                          "openmeteo_thiessen", "openmeteo_idw", "gridded"])
+    _GRID_UNITS_OPTIONS = core_choices(
+        "PRECIP_GRID_UNITS", ["auto", "mm", "mm/h", "mm/day", "mm/s", "m", "in", "in/h"])
+    _GRID_STAMP_OPTIONS = core_choices("PRECIP_GRID_TIME_STAMP", ["auto", "end", "start"])
     _RUNOFF_OPTIONS = ["none", "coefficient", "raster", "scs_cn", "physical"]
     _BACKEND_OPTIONS = ["cpu", "gpu"]
     _INFIL_EXCESS_OPTIONS = ["off", "on"]
@@ -253,6 +266,37 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
         ))
         self.addParameter(QgsProcessingParameterString(
             self.TS_FILE, "Timeseries CSV path",
+            defaultValue="", optional=True
+        ))
+        self.addParameter(QgsProcessingParameterString(
+            self.GRID_FILES, "Rain maps (gridded): NetCDF file(s), a folder, or a pattern "
+                             "such as rain/*.tif",
+            defaultValue="", optional=True
+        ))
+        self.addParameter(QgsProcessingParameterString(
+            self.GRID_VARIABLE, "Rain maps: NetCDF variable (blank = found automatically)",
+            defaultValue="", optional=True
+        ))
+        self.addParameter(QgsProcessingParameterEnum(
+            self.GRID_UNITS, "Rain maps: unit of the values (auto = read from the files)",
+            options=self._GRID_UNITS_OPTIONS, defaultValue=0
+        ))
+        self._add_advanced(QgsProcessingParameterEnum(
+            self.GRID_TIME_STAMP, "Rain maps: each map's time marks the end or the start "
+                                  "of its step",
+            options=self._GRID_STAMP_OPTIONS, defaultValue=0
+        ))
+        self._add_advanced(QgsProcessingParameterBoolean(
+            self.GRID_RUNNING_TOTAL, "Rain maps: values are running totals since the start",
+            defaultValue=False
+        ))
+        self._add_advanced(QgsProcessingParameterString(
+            self.GRID_TIME_FORMAT, "Rain maps: time in the file names, e.g. %Y%m%d_%H%M "
+                                   "(blank = found automatically)",
+            defaultValue="", optional=True
+        ))
+        self._add_advanced(QgsProcessingParameterString(
+            self.GRID_CRS, "Rain maps: projection, e.g. EPSG:4326 (blank = read from the files)",
             defaultValue="", optional=True
         ))
 
@@ -412,7 +456,8 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
             defaultValue="", optional=True
         ))
         self.addParameter(QgsProcessingParameterString(
-            self.EVENT_START_UTC, "Event start UTC 'YYYY-MM-DD HH:MM' (IMERG/Open-Meteo/SERVES)",
+            self.EVENT_START_UTC, "Event start UTC 'YYYY-MM-DD HH:MM' (IMERG/Open-Meteo/SERVES; "
+                                  "rain maps: blank = the first time in the files)",
             defaultValue="", optional=True
         ))
 
@@ -510,6 +555,19 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
         cfg.RAIN_DURATION_HOURS = self.parameterAsDouble(parameters, self.RAIN_DURATION, context)
         cfg.PRECIP_GAUGE_FILE = self.parameterAsString(parameters, self.GAUGE_FILE, context)
         cfg.PRECIP_TIMESERIES_FILE = self.parameterAsString(parameters, self.TS_FILE, context)
+        cfg.PRECIP_GRID_FILES = self.parameterAsString(parameters, self.GRID_FILES, context).strip()
+        cfg.PRECIP_GRID_VARIABLE = (
+            self.parameterAsString(parameters, self.GRID_VARIABLE, context).strip() or None)
+        cfg.PRECIP_GRID_UNITS = self._GRID_UNITS_OPTIONS[
+            self.parameterAsEnum(parameters, self.GRID_UNITS, context)]
+        cfg.PRECIP_GRID_TIME_STAMP = self._GRID_STAMP_OPTIONS[
+            self.parameterAsEnum(parameters, self.GRID_TIME_STAMP, context)]
+        cfg.PRECIP_GRID_RUNNING_TOTAL = self.parameterAsBool(
+            parameters, self.GRID_RUNNING_TOTAL, context)
+        cfg.PRECIP_GRID_TIME_FORMAT = (
+            self.parameterAsString(parameters, self.GRID_TIME_FORMAT, context).strip() or None)
+        cfg.PRECIP_GRID_CRS = (
+            self.parameterAsString(parameters, self.GRID_CRS, context).strip() or None)
 
         cfg.RUNOFF_SOURCE = self._RUNOFF_OPTIONS[
             self.parameterAsEnum(parameters, self.RUNOFF_SOURCE, context)

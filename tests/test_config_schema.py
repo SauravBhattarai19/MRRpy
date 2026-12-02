@@ -501,7 +501,8 @@ def test_rain_groups():
     groups = {k: ms for k, _l, ms in S.param("PRECIP_METHOD").choice_groups}
     assert groups == {"storm": ["uniform"], "gauges": ["thiessen", "idw"],
                       "imerg": ["imerg_thiessen", "imerg_idw"],
-                      "openmeteo": ["openmeteo_thiessen", "openmeteo_idw"]}
+                      "openmeteo": ["openmeteo_thiessen", "openmeteo_idw"],
+                      "gridded": ["gridded"]}
 
 
 @pytest.mark.parametrize("name", PARAM_IDS)

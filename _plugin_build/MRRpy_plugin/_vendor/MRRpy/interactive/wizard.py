@@ -53,8 +53,19 @@ _TYPE_HINTS = {
     "elev_table": "Type 'upper elevation: n' bands from low to high — e.g. 1500: 0.06, 9000: 0.04",
     "hg_coeffs": "Type the four coefficients w_a, w_b, d_a, d_b — e.g. 2.7, 0.352, 0.3, 0.213",
     "crs": "Type an EPSG code — e.g. EPSG:32645 or just 32645",
+    "files": "Type a file, a folder, or a pattern such as rain/*.nc (several: separate them with ;)",
     "bool": "Type yes or no",
 }
+
+
+def _files_problem(value):
+    """Why the rain files named by *value* cannot be found, or None."""
+    from ..core.precip.gridded import find_rain_files
+    try:
+        find_rain_files(value)
+    except (ValueError, FileNotFoundError) as exc:
+        return str(exc).replace("PRECIP_GRID_FILES: ", "")
+    return None
 
 _INTRO = """\
 MRRpy configuration wizard
@@ -321,7 +332,7 @@ class Wizard:
             self.say(hint + ".", "  ")
         if p.optional and p.none_label and detail:
             self.say(f"Type 'none' for: {p.none_label}.", "  ")
-        if p.kind == "file" and detail and self._in is builtins.input:
+        if p.kind in ("file", "files") and detail and self._in is builtins.input:
             self.say("The Tab key completes file and folder names.", "  ")
 
     def _show_choices(self, p, current):
@@ -362,7 +373,7 @@ class Wizard:
         label = prompt_label or p.title
         while True:
             raw = self._read(f"{label} [{self._shown(p, default)}]: ",
-                             completion=p.kind in ("file", "folder"))
+                             completion=p.kind in ("file", "files", "folder"))
             if raw is None:
                 self._show_help(p, detail=True)
                 if p.kind in ("choice", "multichoice"):
@@ -372,7 +383,7 @@ class Wizard:
                 if default is None and not p.optional and p.kind not in ("choice",):
                     self.say(f"{p.label} needs a value.", "  ")
                     continue
-                if default is not current or p.kind not in ("file",):
+                if default is not current or p.kind not in ("file", "files"):
                     return default
                 value = default
             else:
@@ -385,6 +396,12 @@ class Wizard:
                 self.say(f"I can't find {value!r} (looking from {os.getcwd()}).", "  ")
                 if not self.yes_no("Use it anyway?", False):
                     continue
+            if p.kind == "files" and value:
+                problem = _files_problem(value)
+                if problem:
+                    self.say(problem, "  ")
+                    if not self.yes_no("Use it anyway?", False):
+                        continue
             return value
 
     def _ask_composite(self, p):

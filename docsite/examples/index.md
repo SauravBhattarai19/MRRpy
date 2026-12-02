@@ -9,7 +9,8 @@ with **other options to try**, and every setting links to its explanation in the
 Most examples use the same basin: the **Bagmati River above Khokana**, which
 drains the Kathmandu valley in Nepal (606 km², a 90 m DEM of 74,795 cells, outlet
 at 27.6322 N, 85.2933 E). The figures and numbers on these pages come from real
-runs with MRRpy 0.2.0 on a 90 m ALOS DEM. On your own DEM they will differ.
+runs with MRRpy 0.2.0 (example 14: the first version with rain maps) on a 90 m
+ALOS DEM. On your own DEM they will differ.
 
 | Example | Shows | Main settings | Needs Earth Engine |
 |---|---|---|---|
@@ -26,6 +27,7 @@ runs with MRRpy 0.2.0 on a 90 m ALOS DEM. On your own DEM they will differ.
 | [11 Many runs from Python](batch-runs.md) | sweeps and comparison tables | Python loops | no |
 | [12 Flood depth and extent maps](flood-maps.md) | how far rivers spread: quick maps for the basin, a 2D flood simulation for one valley, at 30 m | `INUNDATION_MAP`, `INUNDATION_METHOD`, `INUNDATION_DEM` | yes (or your own fine DEM) |
 | [13 A flood map for your town (2D)](flood-2d-town.md) | from satellite rain to a 2D flood map of one town; how big an area, how long, five places | `INUNDATION_METHOD: 2d`, `INUNDATION_AREA` | yes |
+| [14 Your own rain maps](gridded-rain.md) | rain from a NetCDF file or a stack of GeoTIFFs: the September 2024 storm, offline | `PRECIP_METHOD: gridded`, `PRECIP_GRID_FILES` | no |
 | [Case study: Nepal (Trishuli)](nepal-case-study.md) | a large Himalayan basin, satellite storm and an outburst flood | many | yes |
 
 !!! tip "Before you start"
@@ -35,4 +37,5 @@ runs with MRRpy 0.2.0 on a 90 m ALOS DEM. On your own DEM they will differ.
     QGIS, install the plugin (see [Ways to set up a run](../getting-started/interfaces.md#qgis-plugin)).
     Example data: [gauges.csv](../assets/data/gauges.csv),
     [rain.csv](../assets/data/rain.csv),
-    [inflow_upstream.csv](../assets/data/inflow_upstream.csv).
+    [inflow_upstream.csv](../assets/data/inflow_upstream.csv),
+    [imerg_sept2024.nc](../assets/data/imerg_sept2024.nc).

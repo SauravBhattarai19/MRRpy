@@ -95,8 +95,9 @@ pip install "MRRpy[all]"
     ---
 
     A design storm, your rain gauges (Thiessen or inverse-distance), NASA
-    IMERG satellite rain for any date since 2000, or weather-model rain from
-    Open-Meteo, past or forecast. Optional snow line.
+    IMERG satellite rain for any date since 2000, weather-model rain from
+    Open-Meteo, past or forecast, or your own rain maps (NetCDF or GeoTIFF).
+    Optional snow line.
     [Chapter 3](manual/precipitation.md)
 
 -   :material-water-percent:{ .lg .middle } __Runoff__

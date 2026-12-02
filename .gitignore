@@ -69,6 +69,8 @@ Thumbs.db
 *.tiff
 *.tif.aux.xml
 *.nc
+# …but the small example rain files the docs link to ARE needed.
+!docsite/assets/data/*.nc
 *.csv
 *.db
 # …but the small land-cover lookup tables ARE needed by the model/plugin.

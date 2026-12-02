@@ -266,6 +266,12 @@ def describe_run(cfg):
                }[v["OPENMETEO_SOURCE"]]
         out.append(f"Rain: Open-Meteo {v['OPENMETEO_MODEL']} weather-model rain "
                    f"({src}, {how}) from {start} UTC.")
+    elif m == "gridded":
+        from ..core.precip.gridded import describe as describe_gridded
+        line = describe_gridded(cfg)
+        start = v["EVENT_START_UTC"]
+        out.append(line[:-1] + (f", from {start} UTC." if start else
+                                ", from the first time in the files."))
     else:
         start = v["EVENT_START_UTC"] or "(storm start not set)"
         out.append(f"Rain: NASA IMERG satellite rain from {start} UTC.")

@@ -41,6 +41,7 @@ class PrecipEngineGPU(PrecipEngine):
 
         Thiessen → nearest-gauge index array (fancy index; 157× faster than
                    a full n_cells × n_gauges matrix-vector multiply).
+        Gridded  → sparse CSR matrix (cupyx) of cell shares in each pixel.
         IDW      → full weight matrix transferred to GPU.
         Uniform  → scalar broadcast; no matrix needed.
         """
@@ -55,6 +56,12 @@ class PrecipEngineGPU(PrecipEngine):
             nearest = np.argmax(W_cpu, axis=1).astype(np.int32)
             self._nearest_idx_gpu = cp.asarray(nearest)
             self._weights = None   # free CPU memory
+
+        elif self._weight_method == 'grid':
+            # Gridded rain: sparse cell × pixel shares (most rows hold one 1).
+            import cupyx.scipy.sparse as cps
+            self._weights_gpu = cps.csr_matrix(self._weights)
+            self._weights = None
 
         else:  # 'idw'
             self._weights_gpu = cp.asarray(self._weights)
@@ -81,7 +88,7 @@ class PrecipEngineGPU(PrecipEngine):
             gr = cp.asarray(gauge_rates_np)
             return gr[self._nearest_idx_gpu]              # (n_cells,) CuPy
 
-        else:  # 'idw'
+        else:  # 'idw' (dense) or 'grid' (sparse)
             gr = cp.asarray(gauge_rates_np)
             return self._weights_gpu @ gr                 # (n_cells,) CuPy
 

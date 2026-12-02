@@ -37,6 +37,7 @@ FENCE = re.compile(r"^([ \t]*)(```|~~~).*?^\1\2[ \t]*$", re.M | re.S)
 _KIND_TEXT = {
     "text": "text",
     "file": "file path",
+    "files": "file, folder or pattern",
     "folder": "folder path",
     "float": "number",
     "int": "whole number",

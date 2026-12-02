@@ -1,15 +1,16 @@
 # 3 Precipitation
 
 This step decides **where the rain comes from**: the same design storm
-everywhere, your own rain-gauge records, NASA's IMERG satellite rainfall, or
-weather-model rain from Open-Meteo, for a past storm or a forecast. Each
+everywhere, your own rain-gauge records, NASA's IMERG satellite rainfall,
+weather-model rain from Open-Meteo (for a past storm or a forecast), or rain
+maps you already have, in NetCDF or GeoTIFF files. Each
 step of a run, every cell gets a rain rate in metres per second; the
 [runoff step](runoff.md) then decides how much of it runs off.
 
 !!! info "Where to set it"
     Notebook form: step **3 Precipitation** (pick the source first; Thiessen or
-    IDW appears underneath it) · Wizard: part **2 Rainfall** · QGIS: tab
-    **2 · Precipitation**.
+    IDW appears underneath it; *Rain maps* has its own settings) · Wizard: part
+    **2 Rainfall** · QGIS: tab **2 · Precipitation**.
 
 ## 3.1 Rain source
 
@@ -19,6 +20,7 @@ step of a run, every cell gets a rain rate in metres per second; the
 | Rain gauges | `thiessen` (1) or `idw` (2) | two CSV files | a real event with gauge records |
 | Satellite | `imerg_thiessen` (3) or `imerg_idw` (4) | an Earth Engine sign-in and the storm date | a real event anywhere, with no gauges |
 | Weather models | `openmeteo_thiessen` (5) or `openmeteo_idw` (6) | internet and the storm date | a past event anywhere, a **forecast** up to 16 days ahead, or a forecast hindcast |
+| Your own rain maps | `gridded` (7) | NetCDF or GeoTIFF files | radar, reanalysis, weather-model or satellite rain you already have |
 
 The gauge, satellite and weather-model sources all start from rain at **points**
 (gauges, or the centres of satellite pixels or model cells) and spread it to the
@@ -42,6 +44,10 @@ Thiessen; a smaller $p$ smooths the field. IDW gives a smooth rain field.
 The zones of the points (nearest point, also with IDW) are the **rainfall zones**
 that the saturation-excess runoff process can use; see
 [`VSA_PER_POLYGON`](runoff.md#VSA_PER_POLYGON).
+
+Your own rain maps ([3.6](#36-your-own-rain-maps-netcdf-or-geotiff)) are read as
+areas, not points: each cell takes the rain of the pixels it lies in, so there is
+no Thiessen or IDW choice.
 
 <!-- settings: PRECIP_METHOD -->
 
@@ -325,7 +331,97 @@ flood as one possible outcome, not the outcome.
 
 <!-- settings: OPENMETEO_SOURCE OPENMETEO_MODEL OPENMETEO_RUN OPENMETEO_MINUTELY_15 OPENMETEO_POINT_SPACING_M OPENMETEO_BBOX_BUFFER_M PRECIP_OPENMETEO_FORCE_DOWNLOAD -->
 
-## 3.6 Snow (optional)
+## 3.6 Your own rain maps (NetCDF or GeoTIFF)
+
+Use this when you already have rain on a grid: weather radar, a reanalysis, a
+weather-model run, or satellite rain you downloaded yourself. MRRpy reads two
+kinds of files:
+
+- **NetCDF** (`.nc`): one file, or several (for example one per day). Each holds
+  a rain variable with maps over time. MRRpy finds the variable, its unit, its
+  times and its grid in the file.
+- **GeoTIFF** (`.tif`): one file per time step, with one band, and the date and
+  time in each file name, such as `rain_2024092706.tif`.
+
+Give [`PRECIP_GRID_FILES`](#PRECIP_GRID_FILES) a file, a folder, or a pattern
+such as `rain/*.tif`; join several with `;`.
+
+**From pixels to cells.** A pixel holds one value, the same everywhere inside it.
+A model cell that lies inside one pixel takes that pixel's rain. A cell across a
+pixel border takes the rain of each pixel by the share of the cell it covers:
+
+$$
+P_{\text{cell}} = \sum_i a_i \, P_i, \qquad \sum_i a_i = 1
+$$
+
+where $a_i$ is the fraction of the cell's area inside pixel $i$. Nothing is
+smoothed, so the basin gets the rain volume the maps hold. The same rule holds
+when the cells are larger than the pixels: a 1 km cell over 100 m radar pixels
+takes their area-weighted mean. The shares are worked out in the model's
+projection, so latitude–longitude pixels, which are not square in metres, are
+handled. A curved grid, given by 2-D latitude and longitude, is read too: there
+each part of a cell takes its nearest pixel. The pixel that holds most of a cell
+is that cell's **rainfall zone** for the saturation-excess process
+([`VSA_PER_POLYGON`](runoff.md#VSA_PER_POLYGON)).
+
+**Units.** NetCDF files usually say what their numbers are: a depth in each time
+step (mm, m, kg m-2) or a rate (mm/hr, mm/day, kg m-2 s-1). MRRpy reads it.
+GeoTIFFs rarely say it, so set `PRECIP_GRID_UNITS`. The run log names the unit
+used.
+
+**Time.** Each map is the rain of one time step. By default the time of a map is
+the **end** of its step, as in a gauge table ([3.3](#33-rain-gauges)). A NetCDF
+file with time bounds says where each step lies, and IMERG file names
+(`…-S063000-E065959…`) give the start; MRRpy follows both. For other maps stamped
+at the start of their step, set `PRECIP_GRID_TIME_STAMP: start`. Dates in GeoTIFF
+names such as `2024092706`, `20240927_0630` or `2024-09-27T06:00` are found
+without help; for other names, give the pattern in `PRECIP_GRID_TIME_FORMAT`.
+The maps are then read exactly as a gauge table is.
+
+**Running totals.** Some weather models write the rain added up since the start
+of their run. Turn on `PRECIP_GRID_RUNNING_TOTAL`: MRRpy takes the difference
+between maps, and where the total drops, a new total has started.
+
+**The run window.** The run starts at [`EVENT_START_UTC`](#EVENT_START_UTC), or,
+when that is empty, at the start of the first map's step. It lasts
+[`TOTAL_SIMULATION_TIME_HOURS`](routing.md#TOTAL_SIMULATION_TIME_HOURS). Only the
+maps in that window and the pixels over the model area are read, so a file of
+many years, or of the whole globe, is fine. The run log says if the files start
+after the run or end before it.
+
+**Gaps and edges.**
+
+- A time step with no map, in an otherwise regular series, has no rain. The run
+  log counts these steps.
+- A missing value is no rain at that pixel and step. A pixel with no value at
+  any time gives its cells the rain of the nearest pixel with data.
+- A cell partly outside the rain grid takes the pixels it touches. If any cell
+  lies wholly outside it, MRRpy stops and says how much of the area is missing.
+
+**Projection.** A NetCDF file gives its projection in a `grid_mapping` variable,
+or has latitude and longitude axes (EPSG:4326); axes in kilometres are converted.
+A GeoTIFF carries its projection. If a file does not say it, set
+`PRECIP_GRID_CRS`.
+
+The run log says what was read. For the IMERG file of
+[Example 14](../examples/gridded-rain.md):
+
+```text
+  Gridded rain    |  1 NetCDF file, variable 'precipitation'
+  Gridded rain    |  unit 'mm/hr' read from the file
+  Gridded rain    |  192 steps of 30 min, 2024-09-26 00:00 to 2024-09-30 00:00 UTC; steps from the time bounds written in the file
+  Gridded rain    |  run starts 2024-09-26 00:00 UTC (EVENT_START_UTC)
+  Gridded rain    |  16 pixels over the model area, from a rain grid of 5 × 5 pixels of 0.1°, centres at longitude 85.150 to 85.550, latitude 27.450 to 27.850
+  Gridded rain    |  rain during the run: basin average 393.0 mm, wettest cell 426.0 mm
+```
+
+Reading NetCDF needs the `xarray` and `netCDF4` packages; `pip install MRRpy`
+installs them. In QGIS, the plugin's dependency window installs them with
+**Install missing + optional**.
+
+<!-- settings: PRECIP_GRID_FILES PRECIP_GRID_VARIABLE PRECIP_GRID_UNITS PRECIP_GRID_TIME_STAMP PRECIP_GRID_RUNNING_TOTAL PRECIP_GRID_TIME_FORMAT PRECIP_GRID_CRS -->
+
+## 3.7 Snow (optional)
 
 In high mountains part of the precipitation falls as snow, which doesn't run off
 during a storm. With both elevations set, each cell's precipitation is multiplied
@@ -349,3 +445,5 @@ modelled.
 - [Example 7 – A real storm from satellite](../examples/satellite-storm.md): IMERG.
   For weather-model rain instead, set `PRECIP_METHOD: openmeteo_thiessen` in that
   example and keep the rest.
+- [Example 14 – Your own rain maps](../examples/gridded-rain.md): the same storm
+  from a NetCDF file.

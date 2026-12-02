@@ -13,6 +13,8 @@ Methods
   imerg_idw       same IMERG source, IDW weighting
   openmeteo_thiessen  Open-Meteo weather-model rain (forecast or past), Thiessen
   openmeteo_idw       same Open-Meteo source, IDW weighting
+  gridded         your own rain maps: NetCDF file(s) or a stack of GeoTIFFs;
+                  each cell takes the rain of the pixel(s) it lies in
 
 The IMERG / Open-Meteo event window is derived from the "Event start (UTC)" in
 the event section of this tab plus the simulation duration on the Routing tab,
@@ -20,8 +22,8 @@ so their panels here only carry the source/weighting/download knobs.
 """
 
 from qgis.PyQt.QtWidgets import (
-    QWidget, QVBoxLayout, QFormLayout, QGroupBox, QComboBox,
-    QDoubleSpinBox, QLabel, QCheckBox,
+    QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox, QComboBox,
+    QDoubleSpinBox, QLabel, QCheckBox, QPushButton, QFileDialog,
     QLineEdit, QDateTimeEdit, QSpinBox,
 )
 from qgis.PyQt.QtCore import QDateTime
@@ -32,7 +34,7 @@ class TabPrecip(QWidget):
     """Precipitation engine configuration tab."""
 
     _METHODS = ["uniform", "thiessen", "idw", "imerg_thiessen", "imerg_idw",
-                "openmeteo_thiessen", "openmeteo_idw"]
+                "openmeteo_thiessen", "openmeteo_idw", "gridded"]
     _METHOD_LABELS = [
         "Uniform (constant rate)",
         "Thiessen polygons (gauge CSV)",
@@ -41,6 +43,25 @@ class TabPrecip(QWidget):
         "IMERG V07 satellite — IDW (Earth Engine)",
         "Open-Meteo weather models, forecast or past — Thiessen (internet)",
         "Open-Meteo weather models, forecast or past — IDW (internet)",
+        "Rain maps — your own NetCDF or GeoTIFF files",
+    ]
+    # Same order as Config's PRECIP_GRID_UNITS / PRECIP_GRID_TIME_STAMP choices.
+    _GRID_UNITS = ["auto", "mm", "mm/h", "mm/day", "mm/s", "m", "in", "in/h"]
+    _GRID_UNIT_LABELS = [
+        "auto — the unit written in the file",
+        "mm — the depth that fell in each time step",
+        "mm/h — a rain rate",
+        "mm/day — a rain rate",
+        "mm/s — a rain rate (the same as kg m-2 s-1)",
+        "m — the depth that fell in each time step, in metres",
+        "in — the depth that fell in each time step, in inches",
+        "in/h — a rain rate in inches per hour",
+    ]
+    _GRID_STAMPS = ["auto", "end", "start"]
+    _GRID_STAMP_LABELS = [
+        "auto — the file's time bounds, else the end of the step",
+        "end — each time is the end of its step",
+        "start — each time is the start of its step",
     ]
     _OM_SOURCES = ["auto", "forecast", "historical", "historical_forecast", "single_run"]
     _OM_SOURCE_LABELS = [
@@ -96,6 +117,7 @@ class TabPrecip(QWidget):
             self._build_imerg_panel("imerg_idw"),
             self._build_openmeteo_panel("openmeteo_thiessen"),
             self._build_openmeteo_panel("openmeteo_idw"),
+            self._build_gridded_panel(),
         ]
         for w in self._panels:
             root.addWidget(w)
@@ -179,13 +201,18 @@ class TabPrecip(QWidget):
         imerg = method.startswith("imerg")
         need_project = imerg or self._ext_gee_project
         need_event = imerg or method.startswith("openmeteo") or self._ext_gee_event
-        self._grp_ee.setVisible(need_project or need_event)
+        # Gridded rain may start at a chosen time, or at the first map (no date).
+        optional_event = method == "gridded" and not need_event
+        self._grp_ee.setVisible(need_project or need_event or optional_event)
         self._grp_ee.setTitle("Earth Engine" if need_project else "Event")
         # When a date is needed it is simply required — no opt-in checkbox.
         if need_event:
             self.use_event.setChecked(True)
-        self.use_event.setVisible(False)
-        for w, on in ((self.gee_project, need_project), (self.event_dt, need_event),
+        self.use_event.setText("Start the run at a chosen time (else at the first rain map)"
+                               if optional_event else "Set an event start date (UTC)")
+        self.use_event.setVisible(optional_event)
+        for w, on in ((self.gee_project, need_project),
+                      (self.event_dt, need_event or optional_event),
                       (self.utc_offset, imerg)):
             w.setVisible(on)
             lbl = self._ee_form.labelForField(w)
@@ -393,6 +420,128 @@ class TabPrecip(QWidget):
                                 spacing=spacing, force=force, power=power_spin)
         return w
 
+    def _build_gridded_panel(self):
+        """Rain maps from the user's own NetCDF file(s) or GeoTIFF stack."""
+        w = QGroupBox("Rain Maps (your own NetCDF or GeoTIFF files)")
+        form = self._grid_form = QFormLayout(w)
+
+        note = QLabel(
+            "Each model cell takes the rain of the rain-map pixel it lies in; a cell\n"
+            "across a pixel border takes each pixel's rain by its share of the cell.\n"
+            "NetCDF: one file or several (e.g. one per day).  GeoTIFF: one file per\n"
+            "time step, with the date and time in each file name.")
+        note.setWordWrap(True)
+        form.addRow(note)
+
+        row = QHBoxLayout()
+        self.grid_files = QLineEdit()
+        self.grid_files.setPlaceholderText("a file, a folder, or a pattern such as rain/*.tif")
+        self.grid_files.setToolTip(
+            "A NetCDF file, a folder of rain files, or a pattern such as rain/*.tif.\n"
+            "Several entries are joined with ';'.")
+        self.grid_files.editingFinished.connect(self._check_grid_files)
+        btn_files = QPushButton("Files…")
+        btn_files.setToolTip("Choose one or more NetCDF or GeoTIFF files")
+        btn_files.clicked.connect(self._browse_grid_files)
+        btn_folder = QPushButton("Folder…")
+        btn_folder.setToolTip("Choose a folder: every NetCDF or GeoTIFF file in it is read")
+        btn_folder.clicked.connect(self._browse_grid_folder)
+        row.addWidget(self.grid_files, 1)
+        row.addWidget(btn_files)
+        row.addWidget(btn_folder)
+        form.addRow("Rain files:", row)
+
+        # What was found, in words (not by colour).
+        self.grid_files_status = QLabel("")
+        self.grid_files_status.setWordWrap(True)
+        form.addRow(self.grid_files_status)
+
+        self.grid_variable = QLineEdit()
+        self.grid_variable.setPlaceholderText("found automatically")
+        self.grid_variable.setToolTip(
+            "NetCDF only: the variable that holds the rain.  Leave it empty and it is\n"
+            "found (a variable marked as precipitation, or called precipitation, pr, tp,\n"
+            "rain …).")
+        form.addRow("Rain variable (NetCDF):", self.grid_variable)
+
+        self.grid_units = QComboBox()
+        self.grid_units.addItems(self._GRID_UNIT_LABELS)
+        self.grid_units.setToolTip(
+            "What the numbers in the files mean.  NetCDF files usually say it;\n"
+            "GeoTIFFs rarely do, so choose it here.")
+        form.addRow("Unit of the values:", self.grid_units)
+
+        self.grid_more = QCheckBox("Show more options")
+        self.grid_more.toggled.connect(self._on_grid_more)
+        form.addRow(self.grid_more)
+
+        self.grid_stamp = QComboBox()
+        self.grid_stamp.addItems(self._GRID_STAMP_LABELS)
+        self.grid_stamp.setToolTip(
+            "Whether each map's time marks the end of its time step (as in a gauge\n"
+            "table) or its start.  The run log says which was used.")
+        form.addRow("Time of each map:", self.grid_stamp)
+
+        self.grid_running = QCheckBox("Values are a running total since the first time")
+        self.grid_running.setToolTip(
+            "As many weather models write it: MRRpy then takes the difference between\n"
+            "maps; where the total drops, a new total starts.")
+        form.addRow(self.grid_running)
+
+        self.grid_time_format = QLineEdit()
+        self.grid_time_format.setPlaceholderText("found automatically")
+        self.grid_time_format.setToolTip(
+            "How the date is written in each file name: %Y year, %m month, %d day,\n"
+            "%H hour, %M minute — e.g. %Y%m%d%H for rain_2024092706.tif.")
+        form.addRow("Date pattern in the names:", self.grid_time_format)
+
+        self.grid_crs = QLineEdit()
+        self.grid_crs.setPlaceholderText("read from the files")
+        self.grid_crs.setToolTip(
+            "Only needed when the files do not say it, e.g. EPSG:4326 for latitude\n"
+            "and longitude.")
+        form.addRow("Projection of the rain grid:", self.grid_crs)
+
+        self._on_grid_more(False)
+        return w
+
+    def _on_grid_more(self, on):
+        for wdg in (self.grid_stamp, self.grid_running, self.grid_time_format, self.grid_crs):
+            self._show_row(self._grid_form, wdg, on)
+
+    def _browse_grid_files(self):
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, "Choose rain files", "",
+            "Rain maps (*.nc *.nc4 *.netcdf *.cdf *.tif *.tiff);;All files (*)")
+        if paths:
+            self.grid_files.setText("; ".join(paths))
+            self._check_grid_files()
+
+    def _browse_grid_folder(self):
+        path = QFileDialog.getExistingDirectory(self, "Choose the folder of rain files")
+        if path:
+            self.grid_files.setText(path)
+            self._check_grid_files()
+
+    def _check_grid_files(self):
+        """Say in words how many rain files the entry finds, or what is wrong."""
+        text = self.grid_files.text().strip()
+        if not text:
+            self.grid_files_status.setText("")
+            return
+        try:
+            from MRRpy.core.precip.gridded import find_rain_files
+            files, kind = find_rain_files(text)
+        except ImportError:
+            self.grid_files_status.setText("")
+            return
+        except (ValueError, FileNotFoundError) as exc:
+            self.grid_files_status.setText(f"Problem: {exc}")
+            return
+        name = "NetCDF" if kind == "netcdf" else "GeoTIFF"
+        self.grid_files_status.setText(
+            f"Found {len(files)} {name} file{'s' if len(files) != 1 else ''}.")
+
     @staticmethod
     def _show_row(form, widget, on):
         widget.setVisible(on)
@@ -406,8 +555,8 @@ class TabPrecip(QWidget):
         for i, w in enumerate(self._panels):
             w.setVisible(i == idx)
         self._apply_ee_disclosure()
-        # "Exclude outside stations" only applies to gauge/pixel methods.
-        self.exclude_outside.setVisible(self._METHODS[idx] != "uniform")
+        # "Exclude outside stations" only applies to gauge/pixel-centre methods.
+        self.exclude_outside.setVisible(self._METHODS[idx] not in ("uniform", "gridded"))
 
     # ── Public getters ────────────────────────────────────────────────────────
 
@@ -445,6 +594,25 @@ class TabPrecip(QWidget):
             om["force"].setChecked(bool(getattr(cfg, "PRECIP_OPENMETEO_FORCE_DOWNLOAD", False)))
             if om["power"] is not None:
                 om["power"].setValue(cfg.PRECIP_IDW_POWER)
+
+        # Rain maps (gridded)
+        files = getattr(cfg, "PRECIP_GRID_FILES", "") or ""
+        self.grid_files.setText("; ".join(map(str, files)) if isinstance(files, (list, tuple))
+                                else str(files))
+        self._check_grid_files()
+        self.grid_variable.setText(str(getattr(cfg, "PRECIP_GRID_VARIABLE", None) or ""))
+        units = getattr(cfg, "PRECIP_GRID_UNITS", "auto")
+        self.grid_units.setCurrentIndex(self._GRID_UNITS.index(units)
+                                        if units in self._GRID_UNITS else 0)
+        stamp = getattr(cfg, "PRECIP_GRID_TIME_STAMP", "auto")
+        self.grid_stamp.setCurrentIndex(self._GRID_STAMPS.index(stamp)
+                                        if stamp in self._GRID_STAMPS else 0)
+        self.grid_running.setChecked(bool(getattr(cfg, "PRECIP_GRID_RUNNING_TOTAL", False)))
+        self.grid_time_format.setText(str(getattr(cfg, "PRECIP_GRID_TIME_FORMAT", None) or ""))
+        self.grid_crs.setText(str(getattr(cfg, "PRECIP_GRID_CRS", None) or ""))
+        self.grid_more.setChecked(
+            stamp != "auto" or self.grid_running.isChecked()
+            or bool(self.grid_time_format.text()) or bool(self.grid_crs.text()))
 
         # Earth Engine + event window
         if getattr(cfg, "EVENT_START_UTC", None):
@@ -511,3 +679,11 @@ class TabPrecip(QWidget):
             cfg.PRECIP_OPENMETEO_FORCE_DOWNLOAD = om["force"].isChecked()
             if om["power"] is not None:
                 cfg.PRECIP_IDW_POWER = om["power"].value()
+        elif method == "gridded":
+            cfg.PRECIP_GRID_FILES = self.grid_files.text().strip()
+            cfg.PRECIP_GRID_VARIABLE = self.grid_variable.text().strip() or None
+            cfg.PRECIP_GRID_UNITS = self._GRID_UNITS[self.grid_units.currentIndex()]
+            cfg.PRECIP_GRID_TIME_STAMP = self._GRID_STAMPS[self.grid_stamp.currentIndex()]
+            cfg.PRECIP_GRID_RUNNING_TOTAL = self.grid_running.isChecked()
+            cfg.PRECIP_GRID_TIME_FORMAT = self.grid_time_format.text().strip() or None
+            cfg.PRECIP_GRID_CRS = self.grid_crs.text().strip() or None

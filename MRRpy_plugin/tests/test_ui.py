@@ -344,6 +344,57 @@ def test_openmeteo_settings_round_trip(dialog):
         assert getattr(out, name) == getattr(cfg, name), name
 
 
+def test_every_core_rain_source_is_selectable(qgis_app, dialog):
+    assert dialog.tab_precip._METHODS == list(_ENUM_CHOICES["PRECIP_METHOD"])
+    assert dialog.tab_precip._GRID_UNITS == list(_ENUM_CHOICES["PRECIP_GRID_UNITS"])
+    assert dialog.tab_precip._GRID_STAMPS == list(_ENUM_CHOICES["PRECIP_GRID_TIME_STAMP"])
+    from MRRpy_plugin.processing.alg_router import RoutingAlgorithm
+    assert RoutingAlgorithm._PRECIP_OPTIONS == list(_ENUM_CHOICES["PRECIP_METHOD"])
+
+
+def test_gridded_rain_settings_round_trip(dialog, tmp_path):
+    precip = dialog.tab_precip
+    (tmp_path / "a.nc").write_bytes(b"")
+    (tmp_path / "b.nc").write_bytes(b"")
+    files = f"{tmp_path / 'a.nc'}; {tmp_path / 'b.nc'}"
+    cfg = Config(PRECIP_METHOD="gridded", PRECIP_GRID_FILES=files,
+                 PRECIP_GRID_VARIABLE="precipitationCal", PRECIP_GRID_UNITS="mm/h",
+                 PRECIP_GRID_TIME_STAMP="start", PRECIP_GRID_RUNNING_TOTAL=True,
+                 PRECIP_GRID_TIME_FORMAT="%Y%m%d_%H%M", PRECIP_GRID_CRS="EPSG:4326",
+                 EVENT_START_UTC="2024-09-27 00:00")
+    precip.apply_config(cfg)
+    assert precip.grid_more.isChecked()                    # advanced values are shown
+    assert "Found 2 NetCDF files" in precip.grid_files_status.text()
+    out = Config()
+    precip.write_to_config(out)
+    for name in ("PRECIP_METHOD", "PRECIP_GRID_FILES", "PRECIP_GRID_VARIABLE",
+                 "PRECIP_GRID_UNITS", "PRECIP_GRID_TIME_STAMP", "PRECIP_GRID_RUNNING_TOTAL",
+                 "PRECIP_GRID_TIME_FORMAT", "PRECIP_GRID_CRS", "EVENT_START_UTC"):
+        assert getattr(out, name) == getattr(cfg, name), name
+    # Defaults: advanced options folded away; no start = the first map.
+    precip.apply_config(Config(PRECIP_METHOD="gridded", PRECIP_GRID_FILES="nowhere/*.nc"))
+    shown = lambda w: w.isVisibleTo(precip)  # noqa: E731
+    assert not precip.grid_more.isChecked() and not shown(precip.grid_crs)
+    assert "Problem:" in precip.grid_files_status.text()
+    assert shown(precip._grp_ee) and shown(precip.use_event)
+    assert not shown(precip.gee_project) and not shown(precip.utc_offset)
+    assert not shown(precip.exclude_outside)
+    out = Config()
+    precip.write_to_config(out)
+    assert out.EVENT_START_UTC is None and out.PRECIP_GRID_UNITS == "auto"
+    assert out.PRECIP_GRID_VARIABLE is None and out.PRECIP_GRID_CRS is None
+
+
+def test_processing_alg_reads_gridded_rain(qgis_app):
+    from MRRpy_plugin.processing.alg_router import RoutingAlgorithm
+    r = RoutingAlgorithm()
+    r.initAlgorithm()
+    for name in ("PRECIP_GRID_FILES", "PRECIP_GRID_VARIABLE", "PRECIP_GRID_UNITS",
+                 "PRECIP_GRID_TIME_STAMP", "PRECIP_GRID_RUNNING_TOTAL",
+                 "PRECIP_GRID_TIME_FORMAT", "PRECIP_GRID_CRS"):
+        assert r.parameterDefinition(name) is not None, name
+
+
 def test_delineation_links_to_dem_stage(dialog):
     assert dialog.chk_dem.isChecked()
     dialog._on_dem_step_finished({"task": "delineate"})

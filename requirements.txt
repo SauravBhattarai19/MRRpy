@@ -22,6 +22,10 @@ pysheds
 pyflwdir
 fiona
 
+# Gridded rain from NetCDF files (PRECIP_METHOD='gridded')
+xarray
+netCDF4
+
 # Optional: GPU acceleration (requires CUDA)
 # cupy-cuda12x
 

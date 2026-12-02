@@ -81,8 +81,9 @@ MRRpy --help
 
 The core install pulls in the scientific-Python + geospatial stack: `numpy`,
 `pandas`, `scipy`, `matplotlib`, `rasterio`, `geopandas`, `shapely`, `pyproj`,
-`fiona`, `pysheds`, `pyflwdir`, and `pyyaml`. On most platforms `pip` installs
-prebuilt wheels for the geospatial libraries — no system GDAL required.
+`fiona`, `pysheds`, `pyflwdir`, `pyyaml`, and `xarray` with `netCDF4` (to read
+gridded rain from NetCDF files). On most platforms `pip` installs prebuilt wheels
+for the geospatial libraries — no system GDAL required.
 
 !!! warning "Use Python 3.10–3.12"
     `fiona` and `rasterio` only ship prebuilt wheels for a handful of recent

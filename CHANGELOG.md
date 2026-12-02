@@ -12,6 +12,23 @@
 - `validate()` stops a projection made for another part of the world (more than
   one UTM zone from the outlet), such as one copied from an example, and
   suggests the right one.
+- **Rain from your own maps** ([#8](https://github.com/SauravBhattarai19/MRRpy/issues/8)).
+  `PRECIP_METHOD: gridded` (code 7) reads rain grids from NetCDF files (one or
+  many) or from a stack of GeoTIFFs, one per time step, set by
+  `PRECIP_GRID_FILES` (a file, a folder or a pattern). A model cell inside one
+  pixel takes that pixel's rain; a cell across a pixel border takes each pixel's
+  rain by its share of the cell, so the basin gets the rain volume of the maps.
+  The variable, unit (depths or rates), times (with time bounds, or from the
+  file names), projection and grid (regular, in degrees or metres, or curved,
+  with 2-D latitude/longitude) come from the files; `PRECIP_GRID_VARIABLE`,
+  `PRECIP_GRID_UNITS`, `PRECIP_GRID_TIME_STAMP`, `PRECIP_GRID_TIME_FORMAT` and
+  `PRECIP_GRID_CRS` set them when the files do not say. Running totals
+  (`PRECIP_GRID_RUNNING_TOTAL`), missing maps and values, and files much larger
+  than the basin or the run are handled; only the pixels and time steps the run
+  needs are read. Works on the GPU, in the wizard, the notebook form, the QGIS
+  plugin (tab and Processing algorithm) and `validate()`. New example 14 runs
+  the September 2024 Kathmandu storm from an IMERG NetCDF file.
+- `xarray` and `netCDF4` are now dependencies (to read NetCDF rain).
 
 ## 1.0.0 — 2026-11-09
 

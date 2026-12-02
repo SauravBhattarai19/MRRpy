@@ -51,7 +51,9 @@ def _data_path(filename):
 # safe, reordering renumbers the codes.
 _ENUM_CHOICES = {
     "PRECIP_METHOD":         ["uniform", "thiessen", "idw", "imerg_thiessen", "imerg_idw",
-                              "openmeteo_thiessen", "openmeteo_idw"],
+                              "openmeteo_thiessen", "openmeteo_idw", "gridded"],
+    "PRECIP_GRID_UNITS":     ["auto", "mm", "mm/h", "mm/day", "mm/s", "m", "in", "in/h"],
+    "PRECIP_GRID_TIME_STAMP": ["auto", "end", "start"],
     "OPENMETEO_SOURCE":      ["auto", "forecast", "historical", "historical_forecast",
                               "single_run"],
     "RUNOFF_SOURCE":         ["none", "coefficient", "raster", "scs_cn", "physical"],
@@ -226,12 +228,30 @@ class Config:
     RAIN_DURATION_HOURS: float = 3.0
 
     # 'uniform' | 'thiessen' | 'idw' | 'imerg_thiessen' | 'imerg_idw'
-    # | 'openmeteo_thiessen' | 'openmeteo_idw'
+    # | 'openmeteo_thiessen' | 'openmeteo_idw' | 'gridded'
     PRECIP_METHOD: str = "uniform"
     PRECIP_GAUGE_FILE: str = ""
     PRECIP_TIMESERIES_FILE: str = ""
     PRECIP_IDW_POWER: float = 2.0
     PRECIP_EXCLUDE_OUTSIDE_STATIONS: bool = False
+
+    # Gridded rain (PRECIP_METHOD='gridded'): your own rain maps — NetCDF (one
+    # file or several) or GeoTIFFs (one time step each, the time in the name).
+    # Each cell takes the rain of the pixel it lies in (by area across pixel
+    # borders).  See MRRpy/core/precip/gridded.py.
+    PRECIP_GRID_FILES = ""             # a file, a folder, a pattern (rain/*.tif), or a list
+    PRECIP_GRID_VARIABLE = None        # NetCDF variable; None → found (precipitation, pr, tp …)
+    # Unit of the values: 'auto' (written in the file) | depth per step 'mm' |
+    # 'm' | 'in' | rate 'mm/h' | 'mm/day' | 'mm/s' | 'in/h'
+    PRECIP_GRID_UNITS: str = "auto"
+    # The values add up from the first time (a running total): MRRpy takes the
+    # difference between maps (a drop starts a new total).
+    PRECIP_GRID_RUNNING_TOTAL: bool = False
+    # Which end of its step each time marks: 'auto' (the file's time bounds,
+    # else 'end' as in a gauge table) | 'end' | 'start'
+    PRECIP_GRID_TIME_STAMP: str = "auto"
+    PRECIP_GRID_TIME_FORMAT = None     # date in GeoTIFF names, e.g. "%Y%m%d%H"; None → found
+    PRECIP_GRID_CRS = None             # projection of the rain grid if the files don't say it
 
     # IMERG source (used when PRECIP_METHOD='imerg_thiessen'/'imerg_idw').
     IMERG_START_LOCAL = None       # None → auto from EVENT_START_UTC
@@ -864,6 +884,11 @@ class Config:
                 errors.append("IMERG precipitation needs GEE_PROJECT (or the GEE_PROJECT env var).")
             if not (self.EVENT_START_UTC or self.IMERG_START_LOCAL):
                 errors.append("IMERG precipitation needs EVENT_START_UTC (or IMERG_START_LOCAL).")
+
+        # Gridded rain: the files, their unit, the time in their names.
+        if self.PRECIP_METHOD == "gridded":
+            from .core.precip.gridded import check_settings
+            errors.extend(check_settings(self))
 
         # Open-Meteo needs only the event date (no account); the historical
         # archive is hourly, so 15-minute data must come from another API.

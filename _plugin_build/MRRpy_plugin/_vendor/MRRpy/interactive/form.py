@@ -213,6 +213,7 @@ _PLACEHOLDERS = {
     "bbox": "west, south, east, north   e.g. 85.1, 27.5, 85.6, 27.9",
     "datetime": "YYYY-MM-DD HH:MM   e.g. 2024-09-27 06:00",
     "crs": "EPSG code, e.g. EPSG:32645",
+    "files": "a file, a folder, or a pattern such as rain/*.nc",
     "order_table": "one value per stream order, e.g. 3, 5, 8, 12",
     "elev_table": "upper elevation: n, …   e.g. 1500: 0.06, 9000: 0.04",
     "hg_coeffs": "w_a, w_b, d_a, d_b   e.g. 2.7, 0.352, 0.3, 0.213",
@@ -253,6 +254,33 @@ class FileField(TextField):
     def validate(self):
         value = self.get()      # keep the "not found" note; it is a warning, not an error
         if not (value and isinstance(value, str) and not os.path.exists(value)):
+            self.show_message("")
+        return value
+
+
+class FilesField(TextField):
+    """A box for files, a folder or a pattern; says when nothing matches."""
+
+    def _problem(self, value):
+        if not value:
+            return None
+        from ..core.precip.gridded import find_rain_files
+        try:
+            find_rain_files(value)
+        except (ValueError, FileNotFoundError) as exc:
+            return str(exc).replace("PRECIP_GRID_FILES: ", "")
+        return None
+
+    def get(self):
+        value = super().get()
+        problem = self._problem(value)
+        if problem:
+            self.show_message(problem)
+        return value
+
+    def validate(self):
+        value = self.get()      # a warning, not an error: the files may come later
+        if not self._problem(value):
             self.show_message("")
         return value
 
@@ -491,6 +519,8 @@ def make_field(p, sub=False, radio=False):
         return CrsField(p)
     if k == "file":
         return FileField(p)
+    if k == "files":
+        return FilesField(p)
     if k in ("float", "int") and not p.optional and not sub:
         return NumberField(p)
     return TextField(p)

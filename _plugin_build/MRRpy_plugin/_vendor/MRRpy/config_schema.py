@@ -178,6 +178,7 @@ class QbfIs:
 KINDS = (
     "text",          # free text
     "file",          # path to an existing input file
+    "files",         # input files: a file, a folder, a pattern (rain/*.tif) or a list
     "folder",        # output folder (created if missing)
     "float", "int", "bool",
     "choice",        # one of a fixed list (enum or explicit `choices`)
@@ -272,6 +273,7 @@ _OPENMETEO = ("PRECIP_METHOD", In("openmeteo_thiessen", "openmeteo_idw"))
 _DATED_RAIN = ("PRECIP_METHOD", In("imerg_thiessen", "imerg_idw",          # need a storm date
                                    "openmeteo_thiessen", "openmeteo_idw"))
 _GAUGES = ("PRECIP_METHOD", In("thiessen", "idw"))
+_GRIDDED = ("PRECIP_METHOD", In("gridded"))
 _NO_DEM = ("DEM_PATH", Blank())
 _CHANNELS = ("CHANNEL_ROUTING", On())
 _BY_Q = (_CHANNELS, ("CHANNEL_GEOMETRY", In("discharge")))
@@ -372,6 +374,8 @@ PARAMS = [
                                 "or past, nearest grid point (internet, no account)",
           "openmeteo_idw": "openmeteo_idw — Open-Meteo weather-model rain, forecast or past, "
                            "distance-weighted (internet, no account)",
+          "gridded": "gridded — your own rain maps (NetCDF or GeoTIFF files); each cell "
+                     "takes the rain of the pixel it lies in",
       },
       choice_groups=[
           ("storm", "Design storm — the same rain everywhere (no data needed)", ["uniform"]),
@@ -380,6 +384,7 @@ PARAMS = [
            ["imerg_thiessen", "imerg_idw"]),
           ("openmeteo", "Weather models — Open-Meteo forecast or past weather "
            "(internet, no account)", ["openmeteo_thiessen", "openmeteo_idw"]),
+          ("gridded", "Rain maps — your own NetCDF or GeoTIFF files", ["gridded"]),
       ],
       group_title="Spread the rain between points by",
       sub_labels={
@@ -412,12 +417,63 @@ PARAMS = [
     P("PRECIP_EXCLUDE_OUTSIDE_STATIONS", "rain", "Ignore gauges outside the basin",
       "Use only gauges that lie inside the delineated watershed.", "bool",
       level="advanced", when=(_GAUGES,)),
+    P("PRECIP_GRID_FILES", "rain", "Rain files (NetCDF or GeoTIFF)",
+      "Your gridded rain: one NetCDF file, several (e.g. one per day), or GeoTIFFs "
+      "that hold one time step each, with the time in each name. Give a file, a "
+      "folder, or a pattern such as rain/*.tif.", "files", when=(_GRIDDED,),
+      example="rain/*.nc"),
+    P("PRECIP_GRID_VARIABLE", "rain", "Rain variable (NetCDF)",
+      "The name of the NetCDF variable that holds the rain. Leave it empty and "
+      "MRRpy finds it (a variable marked as precipitation, or called "
+      "precipitation, pr, tp, rain …).", "text", optional=True,
+      none_label="found automatically", when=(_GRIDDED,), example="precipitationCal"),
+    P("PRECIP_GRID_UNITS", "rain", "Unit of the rain values",
+      "What the numbers in the files mean. 'auto' reads the unit written in the "
+      "file; NetCDF files usually say it, GeoTIFFs rarely do, so choose it here.",
+      "choice", when=(_GRIDDED,),
+      choice_labels={
+          "auto": "auto — the unit written in the file",
+          "mm": "mm — the depth that fell in each time step",
+          "mm/h": "mm/h — a rain rate",
+          "mm/day": "mm/day — a rain rate",
+          "mm/s": "mm/s — a rain rate (the same as kg m-2 s-1)",
+          "m": "m — the depth that fell in each time step, in metres",
+          "in": "in — the depth that fell in each time step, in inches",
+          "in/h": "in/h — a rain rate in inches per hour",
+      }),
+    P("PRECIP_GRID_TIME_STAMP", "rain", "Time of each map",
+      "Whether the time of each map marks the end of its time step (as in a "
+      "rain-gauge table) or its start. 'auto' uses the time bounds written in a "
+      "NetCDF file, else the end; the run log says which it used.", "choice",
+      level="advanced", when=(_GRIDDED,),
+      choice_labels={
+          "auto": "auto — the file's time bounds, else the end of the step",
+          "end": "end — each time is the end of its step",
+          "start": "start — each time is the start of its step",
+      }),
+    P("PRECIP_GRID_RUNNING_TOTAL", "rain", "Values are a running total",
+      "Turn on when each map holds the rain added up since the first time, as "
+      "many weather models write it. MRRpy then takes the difference between "
+      "maps; where the total drops, a new total starts.", "bool", level="advanced",
+      when=(_GRIDDED,)),
+    P("PRECIP_GRID_TIME_FORMAT", "rain", "Date pattern in the file names",
+      "For files without a time inside (GeoTIFFs): how the date is written in "
+      "each name, with %Y year, %m month, %d day, %H hour, %M minute — e.g. "
+      "%Y%m%d%H for rain_2024092706.tif. Leave it empty and MRRpy tries the "
+      "common patterns.", "text", level="advanced", optional=True,
+      none_label="found automatically", when=(_GRIDDED,), example="%Y%m%d_%H%M"),
+    P("PRECIP_GRID_CRS", "rain", "Projection of the rain grid",
+      "Only needed when the files do not say it: the coordinate system of the "
+      "rain grid, e.g. EPSG:4326 for latitude and longitude.", "text",
+      level="advanced", optional=True, none_label="read from the files",
+      when=(_GRIDDED,), example="EPSG:4326"),
     P("EVENT_START_UTC", "rain", "Storm start (UTC)",
       "When the event starts, as 'YYYY-MM-DD HH:MM' in UTC. Sets the window of "
-      "satellite or weather-model rain (for Open-Meteo it may lie in the next "
-      "16 days, for a forecast) and the date of the satellite soil-moisture map.",
+      "satellite, weather-model or gridded rain (for Open-Meteo it may lie in the "
+      "next 16 days, for a forecast; for your own rain files, empty means their "
+      "first time) and the date of the satellite soil-moisture map.",
       "datetime", optional=True, none_label="not set",
-      when_any=((_DATED_RAIN,),) + tuple(g + (_SD_GEE,) for g in _SOIL),
+      when_any=((_DATED_RAIN,), (_GRIDDED,)) + tuple(g + (_SD_GEE,) for g in _SOIL),
       example="2024-09-27 00:00"),
     P("IMERG_UTC_OFFSET_HOURS", "rain", "Local time offset from UTC",
       "Hours to add to UTC to get local time (Nepal = 5.75). Used for the "
@@ -1289,10 +1345,10 @@ def check_value(p, value):
     it normalised.  Raises ValueError with a plain-language message.
     """
     k = p.kind
-    if value is None or (k in ("text", "file", "folder") and value == ""):
+    if value is None or (k in ("text", "file", "files", "folder") and value == ""):
         if p.optional or (k == "choice" and p.name in _ENUM_NULLABLE):
             return None
-        if k == "file" and value == "":
+        if k in ("file", "files") and value == "":
             return ""                                     # e.g. DEM_PATH: "download one"
         raise ValueError(f"{p.label} needs a value.")
     if k in ("float", "int"):
@@ -1414,6 +1470,13 @@ def check_value(p, value):
         return bool(value)
     if k in ("file", "folder"):
         return os.path.expanduser(str(value))
+    if k == "files":
+        if isinstance(value, (list, tuple)):
+            items = [os.path.expanduser(str(v).strip()) for v in value if str(v).strip()]
+            if not items:
+                return ""
+            return items if len(items) > 1 else items[0]
+        return os.path.expanduser(str(value))
     return value
 
 
@@ -1468,7 +1531,7 @@ def parse_value(p, text):
     if s == "" or (nullable and low in _NONE_WORDS and k not in ("bool",)):
         if nullable:
             return None
-        return check_value(p, "" if k in ("file", "text", "folder") else None)
+        return check_value(p, "" if k in ("file", "files", "text", "folder") else None)
 
     if k in ("float", "int"):
         return check_value(p, _num(s, "a number"))
@@ -1525,6 +1588,8 @@ def parse_value(p, text):
         return check_value(p, _clean_path(s))
     if k in ("file", "folder"):
         return check_value(p, _clean_path(s))
+    if k == "files":                       # several: separated by ;
+        return check_value(p, [_clean_path(x) for x in s.split(";") if x.strip()])
     return check_value(p, s)
 
 
@@ -1652,6 +1717,8 @@ def format_value(p, value):
         return _g(value)
     if k == "multichoice":
         return ", ".join(value)
+    if k == "files" and isinstance(value, (list, tuple)):
+        return "; ".join(str(v) for v in value)
     if k in ("latlon", "bbox"):
         return ", ".join(_g(x) for x in value)
     if k == "order_table":

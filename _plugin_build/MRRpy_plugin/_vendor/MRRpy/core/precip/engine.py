@@ -6,6 +6,7 @@ Modular precipitation engine for the kinematic-wave router.
 Supported PRECIP_METHOD values:  'uniform' | 'thiessen' | 'idw'
                                  | 'imerg_thiessen' | 'imerg_idw'
                                  | 'openmeteo_thiessen' | 'openmeteo_idw'
+                                 | 'gridded'  (your NetCDF / GeoTIFF rain; gridded.py)
 
 Internal unit: m/s (rate), converted from mm-depth/interval at load time.
 Spatial weights are precomputed once at initialisation; per-step cost is
@@ -126,6 +127,11 @@ class PrecipEngine:
             from ...gee.imerg_gee import ensure_imerg_data
             gauge_file, ts_file = ensure_imerg_data(cfg)
             self._init_gauge(cfg, grid_data, gauge_file, ts_file)
+        elif self._method == 'gridded':
+            # Your own rain maps (NetCDF / GeoTIFF): every pixel is a gauge, and
+            # each cell takes the pixels it lies in, by area (sparse weights).
+            self._weight_method = 'grid'
+            self._init_gridded(cfg, grid_data)
         elif self._method in ('openmeteo_thiessen', 'openmeteo_idw'):
             # Open-Meteo source: weather-model grid cells as pseudo-gauges
             # (forecast or past weather), downloaded over HTTP — no account.
@@ -137,11 +143,11 @@ class PrecipEngine:
             raise ValueError(
                 f"PRECIP_METHOD='{self._method}' is not recognised. "
                 "Choose 'uniform', 'thiessen', 'idw', 'imerg_thiessen', "
-                "'imerg_idw', 'openmeteo_thiessen' or 'openmeteo_idw'."
+                "'imerg_idw', 'openmeteo_thiessen', 'openmeteo_idw' or 'gridded'."
             )
 
         print(f"  PrecipEngine    |  method={self._method}"
-              f"  |  gauges={self._n_gauges}")
+              f"  |  {'pixels' if self._method == 'gridded' else 'gauges'}={self._n_gauges}")
 
     # ── Initialisation paths ─────────────────────────────────────────────────
 
@@ -293,6 +299,22 @@ class PrecipEngine:
                 f"min={row_sums.min():.6f}  max={row_sums.max():.6f}"
             )
 
+    def _init_gridded(self, cfg, grid_data):
+        """
+        Rain maps from PRECIP_GRID_FILES (see gridded.py): a table of rates at the
+        end of each step, one column per pixel touching the model area, and a
+        sparse (n_cells × n_pixels) weight matrix of each cell's share in each
+        pixel.  get_field_1d is the same product as for gauges.
+        """
+        from .gridded import load_gridded_rain
+        rain = load_gridded_rain(cfg, grid_data)
+        self._time_s       = rain.time_s
+        self._rates_ms     = rain.rates_ms
+        self._weights      = rain.weights            # scipy.sparse CSR
+        self._cell_polygon = rain.cell_zone
+        self._n_gauges     = rain.rates_ms.shape[1]
+        self._gauge_ids    = [f"pixel_{r}_{c}" for r, c in rain.pixel_ids]
+
     # ── Runtime accessors ────────────────────────────────────────────────────
 
     def _interp_gauges(self, t_seconds):
@@ -325,7 +347,7 @@ class PrecipEngine:
         rain_1d : 1-D float64 array, shape (n_cells,), units m/s
         """
         gauge_rates = self._interp_gauges(t_seconds)   # (n_gauges,)
-        return self._weights @ gauge_rates              # (n_cells,)
+        return np.asarray(self._weights @ gauge_rates).ravel()   # (n_cells,)
 
     def get_field_2d(self, t_seconds):
         """
