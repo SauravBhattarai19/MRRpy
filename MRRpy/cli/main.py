@@ -23,6 +23,11 @@ Commands
         Sign in to Google Earth Engine once per computer and check that the
         project works (needed only for Earth Engine options).
 
+    MRRpy install-sfincs [--gpu] [--program PATH] [--check]
+        Get the SFINCS program for INUNDATION_METHOD: sfincs: build it from its
+        free source code on this computer (Linux, macOS), or check and remember
+        one you downloaded (Windows: from Deltares).
+
     MRRpy explain NAME | WORDS… [--all]
         Explain one setting (choices, default, when it applies), search the
         settings by keyword, or list them all.
@@ -96,6 +101,20 @@ def _cmd_ee_login(args):
     ok = connect(project=args.project, sign_in=not args.check, force=args.force,
                  auth_mode=args.auth_mode)
     return 0 if ok else 1
+
+
+def _cmd_install_sfincs(args):
+    from ..core.inundation import sfincs_install as SI
+    if args.check:
+        print("\n".join(SI.status()))
+        return 0
+    try:
+        SI.install_sfincs(program=args.program, gpu=args.gpu,
+                          version=args.version or SI.SFINCS_VERSION, folder=args.folder)
+    except RuntimeError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def _cmd_explain(args):
@@ -205,6 +224,25 @@ def build_parser():
                       choices=("notebook", "localhost", "gcloud", "colab"),
                       help="how to sign in (default: Earth Engine chooses)")
     p_ee.set_defaults(func=_cmd_ee_login)
+
+    p_sf = sub.add_parser(
+        "install-sfincs", help="get the SFINCS program for SFINCS flood maps",
+        description="Get SFINCS (Deltares) for INUNDATION_METHOD: sfincs. On Linux and macOS "
+                    "it is built from its free source code (GPL-3.0) on this computer, with "
+                    "this computer's compilers or compilers fetched from conda-forge. On "
+                    "Windows, download Deltares's program (free licence) and pass it with "
+                    "--program. MRRpy remembers the program, so SFINCS_PATH is not needed.")
+    p_sf.add_argument("--program", default=None,
+                      help="a SFINCS program you already have: check it and remember it")
+    p_sf.add_argument("--gpu", action="store_true",
+                      help="build the graphics-card version (needs NVIDIA's nvfortran)")
+    p_sf.add_argument("--version", default=None,
+                      help="SFINCS release to build, or 'latest' (default: the one MRRpy "
+                           "was tested with)")
+    p_sf.add_argument("--folder", default=None, help="where to build and keep it")
+    p_sf.add_argument("--check", action="store_true",
+                      help="only say which SFINCS MRRpy would use")
+    p_sf.set_defaults(func=_cmd_install_sfincs)
 
     p_exp = sub.add_parser("explain", help="explain a setting, or search the settings")
     p_exp.add_argument("query", nargs="*",

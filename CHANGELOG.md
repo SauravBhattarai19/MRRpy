@@ -41,8 +41,15 @@
   SFINCS on the same processor: 184 s), with the same flood extent against a
   radar image and the peak water about 0.2 m lower; on 10 m cells, 95 s with
   the levels of the 2D method.
-  `SFINCS_PATH` (or the `SFINCS_PATH` environment variable, or the `PATH`)
-  finds the program; `validate()` says when it is missing. In the wizard, the
+  `MRRpy install-sfincs` (`MRRpy.install_sfincs()`) gets the program: on Linux
+  and macOS it builds SFINCS from its GPL-3.0 source code on the user's
+  computer (its compilers, or compilers from conda-forge in a private folder,
+  no administrator rights), with `--gpu` for an NVIDIA graphics card; on
+  Windows it opens Deltares's download page (their ready-made programs come
+  under the Deltares Freeware licence, which each user accepts, so MRRpy never
+  downloads or ships them) and `--program` checks and remembers the program
+  the user downloaded. `SFINCS_PATH`, its environment variable or the `PATH`
+  also work; `validate()` says when no program is found. In the wizard, the
   notebook form and the QGIS plugin (tab and Processing algorithm).
 
 ## 1.0.0 — 2026-11-09

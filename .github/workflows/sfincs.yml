@@ -1,0 +1,93 @@
+name: sfincs
+
+# Flood maps by SFINCS (INUNDATION_METHOD: sfincs) on Linux, macOS and Windows:
+# the tests that need no SFINCS program everywhere, then `MRRpy install-sfincs`
+# for real where SFINCS is built from its source code (Linux, macOS) and the
+# flood-map tests with the program it built.  On Windows SFINCS comes only as
+# Deltares's program, downloaded by the user under Deltares's licence, so the
+# job checks that MRRpy sends the user there and never downloads it itself.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'MRRpy/core/inundation/**'
+      - 'MRRpy/cli/**'
+      - 'tests/test_sfincs.py'
+      - 'tests/test_inundation.py'
+      - '.github/workflows/sfincs.yml'
+  workflow_dispatch: {}
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install MRRpy
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest
+      - name: SFINCS tests without the program
+        run: pytest -v tests/test_sfincs.py
+      - name: Windows sends the user to Deltares's download
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set +e
+          out=$(MRRpy install-sfincs 2>&1); code=$?
+          echo "$out"
+          test $code -eq 1 && echo "$out" | grep -q "download.deltares.nl/sfincs" \
+            && echo "$out" | grep -q -- "--program"
+
+  build:
+    name: install-sfincs (${{ matrix.os }}, ${{ matrix.tools }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, tools: system}     # apt compilers
+          - {os: ubuntu-24.04, tools: conda}      # compilers from conda-forge
+          - {os: macos-latest, tools: conda}      # Apple silicon (GitHub has retired Intel Mac runners)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: System compilers
+        if: matrix.tools == 'system'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gfortran gcc make autoconf automake libtool pkg-config libnetcdf-dev
+      - name: micromamba only (compilers come from conda-forge)
+        if: matrix.tools == 'conda'
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          init-shell: none
+          environment-name: unused
+          create-args: python
+      - name: Install MRRpy
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest
+      - name: MRRpy install-sfincs
+        run: |
+          MRRpy install-sfincs
+          MRRpy install-sfincs --check
+      - name: Flood maps with the program it built
+        run: pytest -v tests/test_sfincs.py tests/test_inundation.py -k "sfincs or installed"
+      - name: Build log
+        if: failure()
+        shell: bash
+        run: tail -n 80 ~/.local/share/MRRpy/sfincs/build-*.log ~/Library/Application\ Support/MRRpy/sfincs/build-*.log 2>/dev/null || true

@@ -533,8 +533,9 @@ class TabRouting(QWidget):
         self.sfincs_path = QgsFileWidget()
         self.sfincs_path.setStorageMode(QgsFileWidget.GetFile)
         self.sfincs_path.setToolTip(
-            "The SFINCS program file. Empty: the SFINCS_PATH environment variable,\n"
-            "then 'sfincs' on the PATH.")
+            "The SFINCS program file. Empty: the one 'MRRpy install-sfincs' set up\n"
+            "(run it once in a terminal to get SFINCS), else the SFINCS_PATH\n"
+            "environment variable or 'sfincs' on the PATH.")
         form.addRow("SFINCS program:", self.sfincs_path)
 
         self.sfincs_cell = QDoubleSpinBox()

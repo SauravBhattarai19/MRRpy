@@ -12,6 +12,7 @@ is not installed).
 """
 import os
 import stat
+import sys
 
 import numpy as np
 import pytest
@@ -21,6 +22,26 @@ from MRRpy import Config
 from MRRpy.core.inundation import sfincs as S
 
 NL = S.SUBGRID_LEVELS
+WIN = sys.platform.startswith("win")
+
+
+@pytest.fixture(autouse=True)
+def _own_mrrpy_home(tmp_path, monkeypatch):
+    """No test sees (or changes) a SFINCS the developer installed."""
+    monkeypatch.setenv("MRRPY_HOME", str(tmp_path / "mrrpy_home"))
+
+
+def _script(path, sh, bat):
+    """A small program: a shell script, or a .bat file on Windows. Returns its path."""
+    if WIN:
+        path += ".bat"
+        with open(path, "w") as fh:
+            fh.write("@echo off\r\n" + bat)
+    else:
+        with open(path, "w") as fh:
+            fh.write("#!/bin/sh\n" + sh)
+        os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
+    return path
 
 
 # ── Cell tables ──────────────────────────────────────────────────────────────
@@ -230,8 +251,10 @@ def test_stored_water_from_the_tables():
 
 # ── The program and the settings ─────────────────────────────────────────────
 def _fake_program(folder):
+    """A file where the SFINCS program would be (sfincs.exe on Windows); it is
+    only looked for, never started."""
     os.makedirs(folder, exist_ok=True)
-    p = os.path.join(folder, "sfincs")
+    p = os.path.join(folder, "sfincs.exe" if WIN else "sfincs")
     with open(p, "w") as fh:
         fh.write("#!/bin/sh\nexit 0\n")
     os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
@@ -268,10 +291,143 @@ def test_settings_check(tmp_path, monkeypatch, tiny_basin):
 
 
 def test_error_lines_reach_the_user(tmp_path):
-    p = os.path.join(str(tmp_path), "sfincs")
-    with open(p, "w") as fh:
-        fh.write("#!/bin/sh\necho 'reading sfincs.inp'\necho 'ERROR: no depth file' \nexit 3\n")
-    os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
+    p = _script(os.path.join(str(tmp_path), "sfincs"),
+                "echo 'reading sfincs.inp'\necho 'ERROR: no depth file'\nexit 3\n",
+                "echo reading sfincs.inp\r\necho ERROR: no depth file\r\nexit /b 3\r\n")
     with pytest.raises(RuntimeError, match="no depth file"):
         S.run_program(p, str(tmp_path))
     assert os.path.exists(tmp_path / "sfincs_log.txt")
+
+
+# ── Getting SFINCS (sfincs_install.py) ───────────────────────────────────────
+from MRRpy.core.inundation import sfincs_install as SI  # noqa: E402
+
+
+def test_mrrpy_home_on_each_system(monkeypatch, tmp_path):
+    monkeypatch.delenv("MRRPY_HOME")
+    monkeypatch.setattr(SI.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    assert SI.mrrpy_home() == os.path.join(str(tmp_path / "Local"), "MRRpy")
+    monkeypatch.setattr(SI.sys, "platform", "darwin")
+    assert SI.mrrpy_home().endswith(os.path.join("Library", "Application Support", "MRRpy"))
+    monkeypatch.setattr(SI.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    assert SI.mrrpy_home() == os.path.join(str(tmp_path / "data"), "MRRpy")
+    monkeypatch.setenv("MRRPY_HOME", str(tmp_path / "mine"))
+    assert SI.mrrpy_home() == str(tmp_path / "mine")
+
+
+def test_a_remembered_program_is_found(tmp_path, monkeypatch):
+    monkeypatch.delenv("SFINCS_PATH", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    assert SI.registered() is None and S.find_sfincs() is None
+    prog = _fake_program(str(tmp_path / "built" / "bin"))
+    SI._remember(path=prog, version="v9", gpu=False, built_by="test", licence="GPL")
+    assert SI.registered()["version"] == "v9"
+    assert S.find_sfincs() == prog
+    other = _fake_program(str(tmp_path / "other"))
+    monkeypatch.setenv("SFINCS_PATH", other)            # the environment variable comes first
+    assert S.find_sfincs() == other
+    os.remove(prog)                                      # gone: forgotten, not an error
+    monkeypatch.delenv("SFINCS_PATH")
+    assert SI.registered() is None and S.find_sfincs() is None
+
+
+def test_register_a_downloaded_program(tmp_path, monkeypatch):
+    """--program: checked (here the check is skipped: no real SFINCS) and remembered."""
+    prog = _fake_program(str(tmp_path / "dl"))
+    monkeypatch.setattr(SI, "check_program", lambda exe, log=None: True)
+    assert SI.install_sfincs(program=prog, log=lambda m: None) == prog
+    info = SI.registered()
+    assert info["path"] == prog and "Freeware" in info["licence"]
+    with pytest.raises(FileNotFoundError):
+        SI.install_sfincs(program=str(tmp_path / "nothing"), log=lambda m: None)
+
+
+def test_windows_points_to_the_deltares_download(monkeypatch):
+    """No building on Windows, and never a download of Deltares's program by
+    MRRpy: the user is sent to the page where they accept its licence."""
+    opened = []
+    import webbrowser
+    monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url))
+    monkeypatch.setattr(SI.sys, "platform", "win32")
+    monkeypatch.setattr(SI, "_download_source", lambda *a: pytest.fail("no download on Windows"))
+    with pytest.raises(RuntimeError, match="--program"):
+        SI.install_sfincs(log=lambda m: None)
+    assert opened == [SI.PORTAL]
+
+
+def test_no_compilers_and_no_conda_says_what_to_install(monkeypatch):
+    monkeypatch.setattr(SI.sys, "platform", "linux")
+    monkeypatch.setattr(SI, "_system_tools_ok", lambda: False)
+    monkeypatch.setattr(SI, "_conda", lambda: None)
+    with pytest.raises(RuntimeError, match="micromamba") as e:
+        SI.install_sfincs(log=lambda m: None)
+    assert "apt install" in str(e.value) and "brew install" in str(e.value)
+
+
+def test_graphics_card_build_needs_nvfortran(monkeypatch):
+    monkeypatch.setattr(SI.sys, "platform", "linux")
+    monkeypatch.setattr(SI.shutil, "which", lambda name: None)
+    monkeypatch.delenv("NVHPC", raising=False)
+    with pytest.raises(RuntimeError, match="nvfortran"):
+        SI.install_sfincs(gpu=True, log=lambda m: None)
+
+
+def _tarball(path, members):
+    import io
+    import tarfile
+    with tarfile.open(path, "w:gz") as t:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+
+
+class _Resp:
+    def __init__(self, path):
+        self.fh = open(path, "rb")
+
+    def read(self, *a):
+        return self.fh.read(*a)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.fh.close()
+
+
+def test_source_download_unpacks_and_refuses_odd_archives(tmp_path, monkeypatch):
+    good = str(tmp_path / "good.tar.gz")
+    _tarball(good, [("SFINCS-v1/LICENSE", b"GPL"), ("SFINCS-v1/source/configure.ac", b"x")])
+    monkeypatch.setattr(SI.urllib.request, "urlopen", lambda req, timeout=0: _Resp(good))
+    dest = tmp_path / "d1"
+    dest.mkdir()
+    top = SI._download_source("v1", str(dest), lambda m: None)
+    assert os.path.isfile(os.path.join(top, "source", "configure.ac"))
+    bad = str(tmp_path / "bad.tar.gz")
+    _tarball(bad, [("SFINCS-v1/../../evil.txt", b"no")])
+    monkeypatch.setattr(SI.urllib.request, "urlopen", lambda req, timeout=0: _Resp(bad))
+    dest = tmp_path / "d2"
+    dest.mkdir()
+    with pytest.raises(RuntimeError, match="Unexpected entry"):
+        SI._download_source("v1", str(dest), lambda m: None)
+    assert not (tmp_path / "evil.txt").exists()
+
+
+def test_cli_check(capsys, monkeypatch, tmp_path):
+    from MRRpy.cli.main import main
+    monkeypatch.delenv("SFINCS_PATH", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    assert main(["install-sfincs", "--check"]) == 0
+    assert "MRRpy install-sfincs" in capsys.readouterr().out
+
+
+_INSTALLED = S.find_sfincs()          # looked up before each test gets its own MRRpy folder
+
+
+@pytest.mark.skipif(_INSTALLED is None,
+                    reason="SFINCS is not installed (MRRpy install-sfincs, or set SFINCS_PATH)")
+def test_the_installed_program_passes_the_check():
+    assert SI.check_program(_INSTALLED, log=lambda m: None)

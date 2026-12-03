@@ -23,7 +23,8 @@ the half that carries less water setting the face (van Ormondt et al. 2025).
 
 MRRpy writes SFINCS's input files itself; nothing of SFINCS or its
 preprocessing is part of MRRpy.  The program is found from ``SFINCS_PATH``,
-the ``SFINCS_PATH`` environment variable or ``sfincs`` on the PATH.
+the ``SFINCS_PATH`` environment variable, the one ``MRRpy install-sfincs``
+set up (sfincs_install.py) or ``sfincs`` on the PATH.
 """
 
 import json
@@ -47,9 +48,9 @@ HUTHRESH = 0.01             # [m] a face carries water from this depth above its
 G = 9.81
 MAX_MAP_CELLS = 30_000_000  # map cells in the area (the subgrid cells are f² fewer)
 
-INSTALL_HELP = ("Install SFINCS (free, from Deltares: https://github.com/Deltares/SFINCS) and "
-                "set SFINCS_PATH to the program, or put it on the PATH as 'sfincs'. "
-                "See the manual, chapter 'Outputs', 'Flood maps with SFINCS'.")
+INSTALL_HELP = ("Get it with the command  MRRpy install-sfincs  (it builds SFINCS from its free "
+                "source code on this computer; on Windows it shows where to download it), or "
+                "set SFINCS_PATH to a SFINCS program you have.")
 
 
 # ── The program ──────────────────────────────────────────────────────────────
@@ -57,10 +58,14 @@ def find_sfincs(path=None):
     """Absolute path of the SFINCS program, or None.
 
     *path* (``SFINCS_PATH``) may be the program or a folder holding it (or its
-    ``bin``); without it the ``SFINCS_PATH`` environment variable, then
-    ``sfincs`` on the PATH, are tried."""
+    ``bin``); without it the ``SFINCS_PATH`` environment variable, then the
+    program ``MRRpy install-sfincs`` remembered, then ``sfincs`` on the PATH
+    are tried."""
+    from .sfincs_install import registered
     names = ("sfincs", "sfincs.exe")
-    tries = [path] if path else [os.environ.get("SFINCS_PATH"), shutil.which("sfincs")]
+    reg = registered()
+    tries = [path] if path else [os.environ.get("SFINCS_PATH"), reg and reg["path"],
+                                 shutil.which("sfincs")]
     for c in tries:
         if not c:
             continue

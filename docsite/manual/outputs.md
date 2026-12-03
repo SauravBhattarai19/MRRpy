@@ -149,25 +149,40 @@ threads of the test computer took 263 s instead of 184 s.
 
 To use it:
 
-1. Install SFINCS (see the [SFINCS manual](https://sfincs.readthedocs.io) and
-   [its source](https://github.com/Deltares/SFINCS)).
-2. Tell MRRpy where the program is: `SFINCS_PATH` (the program file or its
-   folder), or the `SFINCS_PATH` environment variable, or put it on the `PATH`
-   as `sfincs`. A small script that sets up the program's libraries and then
-   starts it works too. `MRRpy validate` says if it is not found.
-3. Choose it:
+1. Get SFINCS once per computer:
+
+    ```bash
+    MRRpy install-sfincs          # add --gpu for an NVIDIA graphics card
+    ```
+
+    On Linux and macOS this builds SFINCS from its free source code on your
+    computer (a minute or two) and remembers it. On Windows it opens
+    Deltares's download page; download SFINCS there, then run
+    `MRRpy install-sfincs --program C:\path\to\sfincs.exe`. A SFINCS you
+    already have works too: pass it with `--program`, set `SFINCS_PATH` (the
+    program file or its folder), or put it on the `PATH` as `sfincs`.
+    `MRRpy validate` says if none is found. Details:
+    [`install-sfincs`](../reference/cli.md).
+2. Choose it:
 
 ```yaml
 INUNDATION_MAP: true
 INUNDATION_METHOD: sfincs
 INUNDATION_AREA: [-84.265, 33.615, -84.115, 33.700] # west, south, east, north
-SFINCS_PATH: ~/sfincs/bin/sfincs                   # empty: SFINCS_PATH variable, then the PATH
 ```
 
 SFINCS's own input and output files are kept in `inundation/sfincs/`, with its
 log in `sfincs_log.txt`; if it stops with an error, the log's last lines are
-shown. SFINCS is licensed under the GPL; MRRpy only starts the program you
-installed and reads its results.
+shown.
+
+**Licences.** SFINCS belongs to Deltares and is not part of MRRpy. Its source
+code is free software under the GNU GPL-3.0: anyone may build and use it, which
+is what `install-sfincs` does on your own computer, keeping a copy of the
+licence beside the program. Deltares's ready-made programs (Windows, Docker)
+are free under the Deltares SFINCS Freeware licence, which you accept when you
+download them and which does not allow passing them on, so MRRpy never
+downloads or ships them itself. MRRpy only writes SFINCS's input files, starts
+the program and reads its results.
 
 **Finer maps.** The maps can be drawn on a finer DEM than the model ran on: the
 flow of each routed river cell is passed to the fine river nearby that drains

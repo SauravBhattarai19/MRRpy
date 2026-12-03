@@ -1009,9 +1009,10 @@ PARAMS = [
       none_label="the dataset's finest", min=0, min_exclusive=True,
       when=(_FLOOD, ("INUNDATION_DEM", NotIn("model_grid", "file"))), example=30.0),
     P("SFINCS_PATH", "outputs", "SFINCS program",
-      "Where the SFINCS program is: the program file or its folder. Empty looks for "
-      "the SFINCS_PATH environment variable, then for 'sfincs' on the PATH.", "file",
-      optional=True, none_label="find it (SFINCS_PATH variable, then the PATH)",
+      "Where the SFINCS program is: the program file or its folder. Empty finds the "
+      "one 'MRRpy install-sfincs' set up (run it once to get SFINCS), else the "
+      "SFINCS_PATH environment variable or 'sfincs' on the PATH.", "file",
+      optional=True, none_label="the one MRRpy install-sfincs set up",
       when=(_FLOOD, ("INUNDATION_METHOD", In("sfincs"))), example="~/sfincs/bin/sfincs"),
     P("SFINCS_CELL_SIZE_M", "outputs", "SFINCS cell size",
       "SFINCS computes on cells this wide and keeps the finer ground of the map inside "

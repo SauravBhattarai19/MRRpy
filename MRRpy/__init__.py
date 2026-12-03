@@ -80,6 +80,7 @@ __all__ = [
     "run_wizard",
     "ConfigForm",
     "connect_earth_engine",
+    "install_sfincs",
     "__version__",
 ]
 
@@ -89,6 +90,9 @@ def __getattr__(name):
     if name == "ConfigForm":
         from .interactive.form import ConfigForm
         return ConfigForm
+    if name == "install_sfincs":
+        from .core.inundation.sfincs_install import install_sfincs
+        return install_sfincs
     if name == "connect_earth_engine":
         from .gee.auth import connect
         return connect
