@@ -531,6 +531,42 @@ def test_2d_needs_the_local_inflow(valley2d):
         assert not os.path.exists(os.path.join(str(tmp / "old"), "inundation", stale))
 
 
+# ── The same simulation by the SFINCS program ────────────────────────────────
+def _sfincs_program():
+    from MRRpy.core.inundation.sfincs import find_sfincs
+    return find_sfincs()
+
+
+@pytest.mark.skipif(_sfincs_program() is None,
+                    reason="SFINCS is not installed (set SFINCS_PATH to run this test)")
+@pytest.mark.parametrize("cell", [None, 30.0])
+def test_sfincs_maps_like_the_2d(valley2d, cell):
+    """SFINCS on the same box: the same map files, all the water accounted for,
+    and about the flood of the 2D method (on the map's own cells and on 2-cell
+    subgrid cells)."""
+    import shutil
+    tmp, dem, _cfg2, _out, _s = valley2d
+    s2d = json.load(open(_out["summary_json"]))
+    name = f"sfincs{int(cell or 0)}"
+    shutil.copytree(str(tmp / "kin2d"), str(tmp / name), dirs_exist_ok=True)
+    cfg = _cfg(tmp, dem, name, INUNDATION_METHOD="sfincs", SFINCS_CELL_SIZE_M=cell)
+    logs = []
+    out = run_pipeline(cfg, stages=["inundation"], on_log=logs.append)
+    for key in ("flood_depth_max", "flood_extent_max", "flood_velocity_max", "inflows_csv",
+                "summary_json", "flood_model"):
+        assert os.path.isfile(out[key]), key
+    s = json.load(open(out["summary_json"]))
+    assert s["method"] == "sfincs" and s["subgrid"] == (cell is None)
+    assert s["sfincs_cell_size_m"] == (2 * s["cell_size_m"] if cell is None else cell)
+    assert s["water_in_hm3"] > 0 and 0 <= s["water_held_at_end_hm3"] < s["water_in_hm3"]
+    assert 0.6 * s2d["flooded_km2"] < s["flooded_km2"] < 1.6 * s2d["flooded_km2"]
+    assert abs(s["max_depth_m"] - s2d["max_depth_m"]) < 0.5 * s2d["max_depth_m"]
+    assert any("SFINCS done" in m for m in logs)
+    from MRRpy.core.inundation.mapping import SavedFlood
+    fm = SavedFlood(out["flood_model"])
+    assert fm.times_s.size > 5                              # depth frames for the animation
+
+
 # ── A finer DEM cut out of the basin ─────────────────────────────────────────
 def _dam_valley_dem(path, cell, nr=150, nc=41, cell_model=90.0):
     """A 13.5 km valley falling 0.2 % with a 15 m DEM dam across its floor at

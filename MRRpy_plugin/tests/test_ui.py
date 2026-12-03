@@ -533,3 +533,22 @@ def test_flood_maps_roundtrip_disclosure_and_buttons(dialog, tmp_path):
     res.update_results({"flood_depth_max": str(depth), "summary_json": str(summary)})
     text = res.flood_hint.text()
     assert "2D flood simulation" in text and "2.4 m/s" in text and "edge of the area" in text
+
+
+def test_sfincs_settings_roundtrip_and_disclosure(dialog):
+    tab = dialog.tab_routing
+    tab.apply_config(Config(INUNDATION_MAP=True, INUNDATION_METHOD="2d"))
+    assert tab.sfincs_path.isHidden() and tab.sfincs_cell.isHidden()     # only for SFINCS
+    tab.apply_config(Config(INUNDATION_MAP=True, INUNDATION_METHOD="sfincs",
+                            SFINCS_PATH="/opt/sfincs/bin/sfincs", SFINCS_CELL_SIZE_M=40.0))
+    assert not tab.sfincs_path.isHidden() and not tab.sfincs_cell.isHidden()
+    cfg = Config()
+    tab.write_to_config(cfg)
+    assert cfg.INUNDATION_METHOD == "sfincs"
+    assert cfg.SFINCS_PATH == "/opt/sfincs/bin/sfincs" and cfg.SFINCS_CELL_SIZE_M == 40.0
+    tab.sfincs_cell.setValue(0.0)                                          # "2 map cells"
+    tab.sfincs_path.setFilePath("")
+    tab.write_to_config(cfg)
+    assert cfg.SFINCS_CELL_SIZE_M is None and cfg.SFINCS_PATH is None
+    tab.flood_method.setCurrentIndex(tab.flood_method.findData("hand"))
+    assert tab.sfincs_path.isHidden()

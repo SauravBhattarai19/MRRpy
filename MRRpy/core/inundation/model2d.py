@@ -79,15 +79,16 @@ def _edge_side(r, c, ny, nx):
 class Box:
     """The simulated box: ground, roughness, rivers, sources and outflow."""
 
-    def __init__(self, grid, arrays, meta, area_bbox, mannings_n=0.05):
+    def __init__(self, grid, arrays, meta, area_bbox, mannings_n=0.05, max_cells=None):
         g = grid
         self.grid = g
         r0, r1, c0, c1 = self.win = _window(g, area_bbox)
         ny, nx = self.shape = (r1 - r0, c1 - c0)
-        if ny * nx > MAX_CELLS:
+        limit = MAX_CELLS if max_cells is None else max_cells
+        if ny * nx > limit:
             raise ValueError(
                 f"The 2D flood simulation would cover {ny * nx:,} cells of {g.cell_size:g} m "
-                f"(limit {MAX_CELLS:,}). Choose a smaller INUNDATION_AREA, or a coarser "
+                f"(limit {limit:,}). Choose a smaller INUNDATION_AREA, or a coarser "
                 "INUNDATION_DEM_SCALE_M.")
         self.dx = float(g.cell_size)
         self.transform = g.transform * g.transform.translation(c0, r0)

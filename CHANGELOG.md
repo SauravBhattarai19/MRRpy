@@ -29,6 +29,21 @@
   plugin (tab and Processing algorithm) and `validate()`. New example 14 runs
   the September 2024 Kathmandu storm from an IMERG NetCDF file.
 - `xarray` and `netCDF4` are now dependencies (to read NetCDF rain).
+- **Flood maps by SFINCS.** `INUNDATION_METHOD: sfincs` (code 2) runs the 2D
+  flood simulation of `2d` (the same area, ground, roughness, rivers flowing in,
+  local inflow and outflow edges) with the SFINCS program (Leijnse et al. 2021;
+  van Ormondt et al. 2025), which the user installs; MRRpy writes its input
+  files, including the subgrid tables, runs it and draws the same maps, files
+  and animation from its water levels. SFINCS computes on cells
+  `SFINCS_CELL_SIZE_M` wide (by default 2 map cells) with the map's ground in
+  tables, and on a graphics card when built for one: on a 139 km² box of 10 m
+  cells it took 20 s on one graphics card (the 2D method: 234 s on 32 cores;
+  SFINCS on the same processor: 184 s), with the same flood extent against a
+  radar image and the peak water about 0.2 m lower; on 10 m cells, 95 s with
+  the levels of the 2D method.
+  `SFINCS_PATH` (or the `SFINCS_PATH` environment variable, or the `PATH`)
+  finds the program; `validate()` says when it is missing. In the wizard, the
+  notebook form and the QGIS plugin (tab and Processing algorithm).
 
 ## 1.0.0 — 2026-11-09
 

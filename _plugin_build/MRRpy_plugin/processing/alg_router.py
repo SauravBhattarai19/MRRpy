@@ -19,7 +19,9 @@ Inputs (key ones — all config.py parameters are exposed)
   SAVE_FIELDS     : save depth/velocity/discharge maps over time (fields/)
   INUNDATION_MAP  : flood depth and extent maps from the river flow (inundation/)
   INUNDATION_METHOD : how to spread the water — quick water levels for every river
-                    (HAND) or a 2D flood simulation over one area
+                    (HAND), a 2D flood simulation over one area, or the same
+                    simulation by the SFINCS program (found from the SFINCS_PATH
+                    environment variable or the PATH)
   INUNDATION_AREA : west, south, east, north (degrees) — the area to map / simulate
   PRECIP_METHOD   : uniform | thiessen | idw | imerg_thiessen | imerg_idw
                     | openmeteo_thiessen | openmeteo_idw | gridded
@@ -69,7 +71,7 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
     INUNDATION_METHOD = "INUNDATION_METHOD"
     INUNDATION_AREA = "INUNDATION_AREA"
     _AREA_OPTIONS = ["watershed", "whole_dem"]
-    _FLOOD_METHODS = ["hand", "2d"]
+    _FLOOD_METHODS = ["hand", "2d", "sfincs"]
 
     # Routing parameters
     MANNINGS_N = "MANNINGS_N"
@@ -214,7 +216,9 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(QgsProcessingParameterEnum(
             self.INUNDATION_METHOD, "Flood maps: how to spread the water",
             options=["Quick water levels for every river (HAND)",
-                     "Flood simulation over one area (2D) — more exact, slower"],
+                     "Flood simulation over one area (2D) — more exact, slower",
+                     "Flood simulation by the SFINCS program (2D) — fast on a graphics card; install "
+                     "SFINCS first (SFINCS_PATH)"],
             defaultValue=0
         ))
         self.addParameter(QgsProcessingParameterString(
