@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-06
 
 ### Added
 - **Map projection chosen for you** ([#9](https://github.com/SauravBhattarai19/MRRpy/issues/9)).

@@ -487,10 +487,13 @@ def test_2d_area_with_a_river_flowing_in(valley2d):
     at its top edge with the routed flow of the river cell just above it
     (scaled by the ratio of the drainage areas on the two flow-path grids), and
     leaves at the bottom edge."""
+    import shutil
     tmp, dem, _cfg2, _out, _s = valley2d
     from pyproj import Transformer
     from MRRpy.core.inundation.snapshot import load_snapshot, snapshot_path
-    cfg = _cfg(tmp, dem, "kin2d", INUNDATION_METHOD="2d", INUNDATION_AREA=_box_lonlat(25, 50, 5, 36))
+    # its own folder: the whole-area 2D maps in kin2d stay for the tests after it
+    shutil.copytree(str(tmp / "kin2d"), str(tmp / "box2d"), dirs_exist_ok=True)
+    cfg = _cfg(tmp, dem, "box2d", INUNDATION_METHOD="2d", INUNDATION_AREA=_box_lonlat(25, 50, 5, 36))
     logs = []
     out = run_pipeline(cfg, stages=["inundation"], on_log=logs.append)
     s = json.load(open(out["summary_json"]))
