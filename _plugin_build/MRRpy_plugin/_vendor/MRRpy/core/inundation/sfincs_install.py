@@ -92,10 +92,36 @@ def _run(cmd, log_path, env=None, cwd=None, what=""):
                            f"The last lines of {log_path}:\n    " + "\n    ".join(tail))
 
 
+def _download_failed(what, exc):
+    """A plain RuntimeError for a download that did not work."""
+    import urllib.error
+    if isinstance(exc, urllib.error.HTTPError) and exc.code == 404:
+        return RuntimeError(f"{what}: GitHub has no such file (404). Check the SFINCS release "
+                            "name (--version) at https://github.com/Deltares/SFINCS/releases.")
+    reason = getattr(exc, "reason", None) or exc
+    return RuntimeError(f"{what}: {reason}. Check the internet connection (or the proxy "
+                        "settings) and run MRRpy install-sfincs again.")
+
+
 def _latest_tag():
     req = urllib.request.Request(LATEST_URL, headers={"User-Agent": "MRRpy"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)["tag_name"]
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)["tag_name"]
+    except (OSError, ValueError, KeyError) as exc:
+        raise _download_failed("Could not ask GitHub for the newest SFINCS release", exc) from exc
+
+
+def _safe_member(m):
+    """Plain files, folders and links that stay inside the archive's folder."""
+    name = m.name.replace("\\", "/")
+    if name.startswith("/") or ".." in name.split("/"):
+        return False
+    if m.issym():                                     # a link may only point inside too
+        link = m.linkname.replace("\\", "/")
+        target = os.path.normpath(os.path.join(os.path.dirname(name), link)).replace("\\", "/")
+        return not link.startswith("/") and target != ".." and not target.startswith("../")
+    return m.isfile() or m.isdir()
 
 
 def _download_source(tag, dest, log):
@@ -103,13 +129,20 @@ def _download_source(tag, dest, log):
     log(f"  Downloading the SFINCS source code ({tag}) from GitHub ...")
     tgz = os.path.join(dest, "source.tar.gz")
     req = urllib.request.Request(url, headers={"User-Agent": "MRRpy"})
-    with urllib.request.urlopen(req, timeout=600) as r, open(tgz, "wb") as fh:
-        shutil.copyfileobj(r, fh)
-    with tarfile.open(tgz) as t:
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r, open(tgz, "wb") as fh:
+            shutil.copyfileobj(r, fh)
+    except OSError as exc:
+        raise _download_failed(f"Could not download the SFINCS source code ({url})", exc) from exc
+    try:
+        t = tarfile.open(tgz)
+    except tarfile.TarError as exc:
+        raise RuntimeError(f"The SFINCS source code download is not a readable archive ({exc}); "
+                           "run MRRpy install-sfincs again.") from exc
+    with t:
         top = os.path.commonpath([m.name for m in t.getmembers()])
         for m in t.getmembers():                      # only plain files and folders inside
-            if m.name.startswith(("/", "..")) or ".." in m.name.split("/") or \
-                    not (m.isfile() or m.isdir() or m.issym()):
+            if not _safe_member(m):
                 raise RuntimeError(f"Unexpected entry in the SFINCS source archive: {m.name}")
         try:
             t.extractall(dest, filter="data")
@@ -128,24 +161,32 @@ def _conda():
     return p if p and os.path.isfile(p) else None
 
 
+def _missing_tools(need=("gfortran", "gcc", "make", "autoreconf", "pkg-config")):
+    """The build tools of *need* this computer lacks (and 'NetCDF' when
+    pkg-config does not find the NetCDF library)."""
+    missing = [t for t in need if shutil.which(t) is None]
+    if shutil.which("pkg-config") and subprocess.call(["pkg-config", "--exists", "netcdf"]) != 0:
+        missing.append("NetCDF")
+    return missing
+
+
 def _system_tools_ok():
-    need = ("gfortran", "gcc", "make", "autoreconf", "pkg-config")
-    if any(shutil.which(t) is None for t in need):
-        return False
-    return subprocess.call(["pkg-config", "--exists", "netcdf"]) == 0
+    return not _missing_tools()
+
+
+_INSTALL_TOOLS = (
+    "    Ubuntu/Debian:  sudo apt install gfortran gcc make autoconf automake libtool "
+    "pkg-config libnetcdf-dev\n"
+    "    Fedora:         sudo dnf install gcc-gfortran make autoconf automake libtool "
+    "pkgconf netcdf-devel\n"
+    "    macOS:          brew install gcc make autoconf automake libtool pkg-config netcdf\n")
 
 
 def _toolchain_help():
     return ("SFINCS is built from its source code with a Fortran compiler and the NetCDF "
             "library. Either install conda or micromamba (no administrator rights needed; "
             "MRRpy then fetches the compilers itself), or install the tools, e.g.:\n"
-            "    Ubuntu/Debian:  sudo apt install gfortran gcc make autoconf automake libtool "
-            "pkg-config libnetcdf-dev\n"
-            "    Fedora:         sudo dnf install gcc-gfortran make autoconf automake libtool "
-            "pkgconf netcdf-devel\n"
-            "    macOS:          brew install gcc make autoconf automake libtool pkg-config "
-            "netcdf\n"
-            "and run MRRpy install-sfincs again.")
+            + _INSTALL_TOOLS + "and run MRRpy install-sfincs again.")
 
 
 def _gpu_compiler():
@@ -236,6 +277,12 @@ def install_sfincs(program=None, gpu=False, version=SFINCS_VERSION, folder=None,
         nvf, cap = _gpu_compiler()
         if nvf is None:
             raise RuntimeError(f"Cannot build SFINCS for the graphics card: {cap}.")
+        missing = _missing_tools(("make", "autoreconf", "pkg-config"))
+        if missing:                                   # nvfortran builds with this computer's tools
+            raise RuntimeError("Cannot build SFINCS for the graphics card: besides nvfortran it "
+                               f"needs build tools this computer lacks ({', '.join(missing)}). "
+                               "Install them, e.g.:\n" + _INSTALL_TOOLS
+                               + "and run MRRpy install-sfincs --gpu again.")
     tag = _latest_tag() if version == "latest" else version
     root = os.path.abspath(os.path.expanduser(folder or os.path.join(mrrpy_home(), "sfincs")))
     kind = "gpu" if gpu else "cpu"

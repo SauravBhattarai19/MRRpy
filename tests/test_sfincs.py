@@ -222,6 +222,49 @@ def test_model_files(tmp_path, f):
             np.testing.assert_allclose(d["z_zmin"][:], dep, rtol=1e-6)
 
 
+def test_maps_and_maxima_start_after_the_spin_up(tmp_path):
+    sg = S.SfincsGrid(_Box(), 2)
+    S.write_model(str(tmp_path), sg, 7200.0, 600.0, np.array([[500015.0, 2999985.0]]),
+                  np.array([0.0, 7200.0]), np.array([[1.0], [2.0]]), zsini=90.0, t_out=3600.0)
+    inp = _read_inp(tmp_path / "sfincs.inp")
+    assert float(inp["t0out"]) == 3600.0 and float(inp["dtmaxout"]) == 7200.0
+
+
+@pytest.mark.parametrize("shape", [(8, 2), (2, 9), (2, 2)])
+def test_a_grid_one_cell_wide_or_tall(tmp_path, shape):
+    """An area at most one SFINCS cell across has faces one way only (or none)."""
+    import netCDF4
+    box = _Box(*shape)
+    box.inside[:] = True
+    box.outflow = []
+    sg = S.SfincsGrid(box, 2)
+    S.write_model(str(tmp_path), sg, 7200.0, 600.0, np.array([[500005.0, 2999995.0]]),
+                  np.array([0.0, 7200.0]), np.array([[1.0], [1.0]]), zsini=90.0)
+    with netCDF4.Dataset(tmp_path / "sfincs_subgrid.nc") as d:
+        assert len(d.dimensions["npuv"]) == max(sg.NY, sg.NX) - 1
+
+
+def test_where_a_river_enters_stays_a_wall():
+    """A SFINCS cell holding a river's entry never lets water out, even when an
+    edge pixel in it would (the 2D method keeps entries as walls too)."""
+    box = _Box(ny=8, nx=10)
+    box.inside[:] = True
+    box.outflow = [(7, 4, "S", 0.01), (7, 8, "S", 0.01)]
+    box.entry_cells = np.array([7 * 10 + 5])              # beside the first outflow pixel
+    sg = S.SfincsGrid(box, 2)
+    assert sg.msk[0, 2] == 1 and sg.msk[0, 4] == 3       # the entry's cell / the other one
+    del box.entry_cells
+    assert S.SfincsGrid(box, 2).msk[0, 2] == 3
+
+
+def test_water_of_a_flow_between_two_times():
+    t = np.array([0.0, 100.0, 200.0, 400.0])
+    q = np.array([1.0, 3.0, 3.0, 0.0])
+    assert S._inflow(t, q, 0.0, 400.0) == pytest.approx(200.0 + 300.0 + 300.0)
+    assert S._inflow(t, q, 50.0, 300.0) == pytest.approx(0.5 * (2 + 3) * 50 + 300 + 0.5 * (3 + 1.5) * 100)
+    assert S._inflow(t, q, 300.0, 300.0) == 0.0
+
+
 def test_cells_back_to_the_map():
     box = _Box()
     sg = S.SfincsGrid(box, 2)
@@ -416,12 +459,67 @@ def test_source_download_unpacks_and_refuses_odd_archives(tmp_path, monkeypatch)
     assert not (tmp_path / "evil.txt").exists()
 
 
+def test_archive_links_must_stay_inside(tmp_path):
+    import tarfile
+
+    def link(name, target):
+        m = tarfile.TarInfo(name)
+        m.type, m.linkname = tarfile.SYMTYPE, target
+        return m
+    assert SI._safe_member(link("SFINCS-v1/source/lib", "../third_party/lib"))
+    for target in ("/home/someone", "../../outside", "../.."):
+        assert not SI._safe_member(link("SFINCS-v1/lib", target)), target
+    hard = tarfile.TarInfo("SFINCS-v1/hard")
+    hard.type = tarfile.LNKTYPE
+    assert not SI._safe_member(hard)
+
+
+def test_download_problems_are_plain_messages(tmp_path, monkeypatch, capsys):
+    """No internet, a wrong release name: one plain line, no Python traceback."""
+    import urllib.error
+    from MRRpy.cli.main import main
+
+    def offline(req, timeout=0):
+        raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+    monkeypatch.setattr(SI.urllib.request, "urlopen", offline)
+    with pytest.raises(RuntimeError, match="internet connection"):
+        SI._download_source("v1", str(tmp_path), lambda m: None)
+    with pytest.raises(RuntimeError, match="internet connection"):
+        SI._latest_tag()
+
+    def missing(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+    monkeypatch.setattr(SI.urllib.request, "urlopen", missing)
+    with pytest.raises(RuntimeError, match="--version"):
+        SI._download_source("v0_no_such_release", str(tmp_path), lambda m: None)
+
+    monkeypatch.setattr(SI.urllib.request, "urlopen", offline)
+    monkeypatch.setattr(SI.sys, "platform", "linux")
+    monkeypatch.setattr(SI, "_system_tools_ok", lambda: True)
+    assert main(["install-sfincs", "--folder", str(tmp_path / "f")]) == 1
+    assert "[ERROR]" in capsys.readouterr().err
+    assert main(["install-sfincs", "--program", str(tmp_path / "nothing")]) == 1
+    assert "No SFINCS program" in capsys.readouterr().err
+
+
+def test_graphics_card_build_names_the_missing_tools(monkeypatch):
+    monkeypatch.setattr(SI.sys, "platform", "linux")
+    monkeypatch.setattr(SI, "_gpu_compiler", lambda: ("/opt/nvhpc/bin/nvfortran", "89"))
+    monkeypatch.setattr(SI, "_missing_tools", lambda need=(): ["autoreconf", "NetCDF"])
+    monkeypatch.setattr(SI, "_download_source", lambda *a: pytest.fail("checked before"))
+    with pytest.raises(RuntimeError, match="autoreconf, NetCDF") as e:
+        SI.install_sfincs(gpu=True, log=lambda m: None)
+    assert "apt install" in str(e.value) and "--gpu" in str(e.value)
+
+
 def test_cli_check(capsys, monkeypatch, tmp_path):
     from MRRpy.cli.main import main
     monkeypatch.delenv("SFINCS_PATH", raising=False)
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    assert main(["install-sfincs", "--check"]) == 0
+    assert main(["install-sfincs", "--check"]) == 1          # none found: scripts can tell
     assert "MRRpy install-sfincs" in capsys.readouterr().out
+    monkeypatch.setenv("SFINCS_PATH", _fake_program(str(tmp_path / "sf")))
+    assert main(["install-sfincs", "--check"]) == 0
 
 
 _INSTALLED = S.find_sfincs()          # looked up before each test gets its own MRRpy folder

@@ -105,13 +105,14 @@ def _cmd_ee_login(args):
 
 def _cmd_install_sfincs(args):
     from ..core.inundation import sfincs_install as SI
+    from ..core.inundation.sfincs import find_sfincs
     if args.check:
         print("\n".join(SI.status()))
-        return 0
+        return 0 if find_sfincs() else 1
     try:
         SI.install_sfincs(program=args.program, gpu=args.gpu,
                           version=args.version or SI.SFINCS_VERSION, folder=args.folder)
-    except RuntimeError as exc:
+    except (RuntimeError, OSError) as exc:      # OSError: a missing file, a full disk, ...
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
     return 0
@@ -241,7 +242,7 @@ def build_parser():
                            "was tested with)")
     p_sf.add_argument("--folder", default=None, help="where to build and keep it")
     p_sf.add_argument("--check", action="store_true",
-                      help="only say which SFINCS MRRpy would use")
+                      help="only say which SFINCS MRRpy would use (exit code 1: none found)")
     p_sf.set_defaults(func=_cmd_install_sfincs)
 
     p_exp = sub.add_parser("explain", help="explain a setting, or search the settings")

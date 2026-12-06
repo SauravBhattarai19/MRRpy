@@ -240,14 +240,20 @@ class SfincsGrid:
         self.n = pad_north_up(box.n, np.nan)[::-1]
         act = _blocks(self.inside, f, NY, NX).any(axis=(2, 3))  # (NY, NX)
         self.msk = act.astype(np.int8)
+        self.box_nx = nx
+        # Cells where a river flows in stay walls, as in the 2D method, also when
+        # a SFINCS cell holds both an entry and an edge pixel that lets water out.
+        fed = np.zeros((NY, NX), dtype=bool)
+        entry = np.asarray(getattr(box, "entry_cells", ()), dtype=np.int64)
+        if entry.size:
+            fed[self.coarse_of(entry)] = True
         for r, c, _side, _s in box.outflow:                   # free outflow where MRRpy lets water out
             n_, m_ = (NY * f - 1 - r) // f, c // f
-            if self.msk[n_, m_]:
+            if self.msk[n_, m_] and not fed[n_, m_]:
                 self.msk[n_, m_] = 3
         # active cells in SFINCS order: nm = m * NY + n, ascending
         self.m_act, self.n_act = np.nonzero(self.msk.T > 0)   # m outer, n inner
         self.nm = self.m_act * NY + self.n_act
-        self.box_nx = nx
         self.tabs = None
 
     def coarse_of(self, box_cell):
@@ -281,8 +287,10 @@ def _write_subgrid(path, sg, tabs):
     def face(key, shape_tail=()):
         out = np.empty((order.size,) + shape_tail, dtype=np.float32)
         u, v = ~is_v, is_v
-        out[u] = tabs["u"][key][n_a[cell[u]], m_a[cell[u]]]
-        out[v] = tabs["v"][key][n_a[cell[v]], m_a[cell[v]]]
+        if u.any():                       # a grid one cell wide has no u faces (one tall: no v)
+            out[u] = tabs["u"][key][n_a[cell[u]], m_a[cell[u]]]
+        if v.any():
+            out[v] = tabs["v"][key][n_a[cell[v]], m_a[cell[v]]]
         return out
     with netCDF4.Dataset(path, "w") as d:
         d.createDimension("np", n_a.size)
@@ -298,9 +306,10 @@ def _write_subgrid(path, sg, tabs):
     return order.size
 
 
-def write_model(folder, sg, t_stop, dt_map, src_xy, dis_t, dis_q, zsini):
+def write_model(folder, sg, t_stop, dt_map, src_xy, dis_t, dis_q, zsini, t_out=0.0):
     """All the input files of one SFINCS run in *folder*; times in seconds
-    from the start of the SFINCS run."""
+    from the start of the SFINCS run.  Maps and the maxima start at *t_out*
+    (after the spin-up; SFINCS releases before 2.5 keep the maxima from the start)."""
     os.makedirs(folder, exist_ok=True)
     p = lambda name: os.path.join(folder, name)
     nm1 = (sg.nm + 1).astype(np.int32)
@@ -310,7 +319,8 @@ def write_model(folder, sg, t_stop, dt_map, src_xy, dis_t, dis_q, zsini):
     sg.msk[sg.n_act, sg.m_act].astype(np.int8).tofile(p("sfincs.msk"))
     keys = dict(mmax=sg.NX, nmax=sg.NY, dx=sg.dx, dy=sg.dx, x0=sg.x0, y0=sg.y0, rotation=0.0,
                 tref=_date(0), tstart=_date(0), tstop=_date(t_stop), tspinup=0.0,
-                dtmapout=float(dt_map), dtmaxout=float(t_stop), alpha=0.5, theta=1.0,
+                t0out=float(t_out), dtmapout=float(dt_map), dtmaxout=float(t_stop),
+                alpha=0.5, theta=1.0,
                 huthresh=HUTHRESH, uvlim=4.0, advection=0, viscosity=0, coriolis=0, zsini=float(zsini), qinf=0.0,
                 inputformat="bin", outputformat="net", indexfile="sfincs.ind", mskfile="sfincs.msk",
                 depfile="sfincs.dep", srcfile="sfincs.src", disfile="sfincs.dis", storevelmax=1,
@@ -352,23 +362,31 @@ def run_program(exe, folder, log=print):
         raise RuntimeError(f"SFINCS could not be started ({exe}): {e}. {INSTALL_HELP}") from e
 
     def read(logf):
-        for line in proc.stdout:
-            logf.write(line)
-            tail.append(line.rstrip())
-            del tail[:-15]
-            if "% complete" in line:
-                last[0] = line.strip().split(",")[0]
+        try:
+            for line in proc.stdout:
+                logf.write(line)
+                tail.append(line.rstrip())
+                del tail[:-15]
+                if "% complete" in line:
+                    last[0] = line.strip().split(",")[0]
+        except (OSError, ValueError):          # the log closed under it: nothing more to keep
+            pass
     with open(os.path.join(folder, "sfincs_log.txt"), "w") as logf:
         reader = threading.Thread(target=read, args=(logf,), daemon=True)
         reader.start()
-        while True:
-            try:
-                code = proc.wait(timeout=60.0)
-                break
-            except subprocess.TimeoutExpired:
-                log(f"  Flood maps     |  SFINCS running, {(_time.time() - w0) / 60:.0f} min so far"
-                    + (f" ({last[0]})" if last[0] else ""))
-        reader.join(timeout=10.0)
+        try:
+            while True:
+                try:
+                    code = proc.wait(timeout=60.0)
+                    break
+                except subprocess.TimeoutExpired:
+                    log(f"  Flood maps     |  SFINCS running, {(_time.time() - w0) / 60:.0f} min so "
+                        "far" + (f" ({last[0]})" if last[0] else ""))
+        finally:
+            if proc.poll() is None:            # MRRpy stopped (an error, Ctrl+C): stop SFINCS too
+                proc.kill()
+                proc.wait()
+            reader.join(timeout=10.0)
     if code != 0 or not os.path.exists(os.path.join(folder, "sfincs_map.nc")):
         msg = "\n    ".join(t for t in tail if t.strip())
         hint = (" The program could not find a library it needs: start it once by hand from a "
@@ -427,17 +445,18 @@ def make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=print):
     dis_q = np.zeros((dis_q_px.shape[0], uniq.size))
     np.add.at(dis_q.T, inv, dis_q_px.T)
     src_xy = np.column_stack(sg.centre(uniq // sg.NX, uniq % sg.NX))
-    # depth frames for plots and the animation (as the 2D method)
+    # depth frames for plots and the animation (as the 2D method), from t0 on
     dt_out = float(np.median(np.diff(box.times))) if box.times.size > 1 else 3600.0
     n_keep = max(24, int(FRAME_BYTES // max(ny * nx * 2, 1)))
     dt_map = max(dt_out, (t1 - t0) / n_keep)
-    dt_map = (t1 - t_start) / max(1, int(round((t1 - t_start) / dt_map)))
+    dt_map = (t1 - t0) / max(1, int(round((t1 - t0) / dt_map)))
     zsini = float(np.nanmin(box.ground)) - 1.0                   # dry everywhere at the start
 
     folder = os.path.join(out_dir, "sfincs")
     if os.path.isdir(folder):
         shutil.rmtree(folder)
-    write_model(folder, sg, t1 - t_start, dt_map, src_xy, dis_t - t_start, dis_q, zsini)
+    write_model(folder, sg, t1 - t_start, dt_map, src_xy, dis_t - t_start, dis_q, zsini,
+                t_out=t0 - t_start)
     log(f"  Flood maps     |  simulating hours {t0 / 3600:.1f}–{t1 / 3600:.1f} of the run, "
         f"around the largest flood entering the area (peak inflow at {_hours(t_pk)}), after "
         f"{SPINUP_S / 3600:.0f} h filling the rivers at the starting flow")
@@ -455,30 +474,34 @@ def make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=print):
         best = np.full((ny, nx), -1.0)
         first = np.full((ny, nx), np.nan)
         wet_time = np.zeros((ny, nx))
-        frames, frame_t = [], []
-        prev_t = None
-        for i, t in enumerate(times):
-            if t < t0 - 1e-6:
-                continue
-            h = np.nan_to_num(np.maximum(sg.to_pixels(np.ma.filled(zs_var[i], np.nan)) - ground, 0.0),
-                              nan=0.0)
+        idx = np.flatnonzero(times >= t0 - 1e-6)             # the flood window, after the spin-up
+        if not idx.size:
+            raise RuntimeError("SFINCS wrote no water levels for the flood window (see "
+                               f"{os.path.join(folder, 'sfincs_log.txt')}).")
+        frame_t = times[idx]
+        frames = np.empty((idx.size, ny * nx), dtype=np.float16)
+        for j, i in enumerate(idx):
+            t = frame_t[j]
+            zs_i = np.ma.filled(zs_var[i], np.nan).astype(np.float64)
+            if j == 0:
+                zs_first = zs_i
+            h = np.nan_to_num(np.maximum(sg.to_pixels(zs_i) - ground, 0.0), nan=0.0)
             up = h > best
             best = np.where(up, h, best)
             t_max = np.where(up, t, t_max)
             wet = h >= WET_M
             first = np.where(wet & ~np.isfinite(first), t, first)
-            if prev_t is not None:
-                wet_time += wet * (t - prev_t)
-            prev_t = t
-            frames.append(h.astype(np.float16).ravel())
-            frame_t.append(t)
-        zs_end = np.ma.filled(zs_var[len(times) - 1], np.nan).astype(np.float64)
+            if j:
+                wet_time += wet * (t - frame_t[j - 1])
+            frames[j] = h.astype(np.float16).ravel()
+        zs_end = zs_i
     speed = (np.nan_to_num(sg.to_pixels(vmax), nan=0.0) if vmax is not None else np.zeros((ny, nx)))
     wall_s = _time.time() - w0
 
-    # Water in and held at the end (SFINCS loses or creates none; the rest flowed out)
-    qs = dis_q.sum(axis=1)
-    v_in = float(np.sum(0.5 * (qs[1:] + qs[:-1]) * np.diff(dis_t)))
+    # Water over the flood window, as the 2D method counts it: what came in, what
+    # was held at its start and end (SFINCS loses or creates none; the rest flowed out)
+    v_in = _inflow(dis_t, dis_q.sum(axis=1), frame_t[0], frame_t[-1])
+    v_start = _stored(sg, zs_first, ground)
     v_end = _stored(sg, zs_end, ground)
 
     # Maps: the same files as the 2D method
@@ -508,8 +531,7 @@ def make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=print):
     np.savez_compressed(
         out["flood_model"], meta_json=np.array(json.dumps(smeta)), rows=rows.astype(np.int32),
         cols=cols.astype(np.int32), z=box.ground.ravel().astype(np.float32), inside=inside,
-        river=box.river.ravel(), times_s=np.asarray(frame_t, dtype=np.float64),
-        frames=(np.stack(frames) if frames else np.zeros((0, ny * nx), np.float16)),
+        river=box.river.ravel(), times_s=np.asarray(frame_t, dtype=np.float64), frames=frames,
         depth_max=depth.astype(np.float32), time_of_max_s=t_max.ravel().astype(np.float32))
 
     pools = box.edge_pools(depth_max)
@@ -525,8 +547,9 @@ def make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=print):
         simulated_hours=[round(t0 / 3600.0, 2), round(t1 / 3600.0, 2)],
         rivers_filled_hours=round(SPINUP_S / 3600.0, 2),
         rivers_entering=box.n_entering, outflow_cells=int((sg.msk == 3).sum()),
-        water_in_hm3=v_in / 1e6, water_held_at_end_hm3=v_end / 1e6,
-        water_out_hm3=(v_in - v_end) / 1e6, sfincs_seconds=round(run_s, 1),
+        water_in_hm3=v_in / 1e6, water_held_at_start_hm3=v_start / 1e6,
+        water_held_at_end_hm3=v_end / 1e6, water_out_hm3=(v_in + v_start - v_end) / 1e6,
+        sfincs_seconds=round(run_s, 1),
         seconds=round(wall_s, 1),
         water_against_edge=[dict(lat=a, lon=b, depth_m=dd) for a, b, dd in pools],
         area_bbox=list(area) if area else None,
@@ -543,6 +566,16 @@ def make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=print):
         log(f"  [WARN] The flood reached the edge of the area, which held it back like a wall "
             f"(near {where}). Make INUNDATION_AREA larger there.")
     return out
+
+
+def _inflow(t, q, ta, tb):
+    """Water [m³] of the flow q(t) (straight lines between records, as SFINCS
+    reads it) from ta to tb."""
+    if tb <= ta:
+        return 0.0
+    tt = np.concatenate([[ta], t[(t > ta) & (t < tb)], [tb]])
+    qq = np.interp(tt, t, q)
+    return float(np.sum(0.5 * (qq[1:] + qq[:-1]) * np.diff(tt)))
 
 
 def _stored(sg, zs, ground_px):

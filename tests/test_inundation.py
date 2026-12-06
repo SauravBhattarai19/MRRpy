@@ -558,7 +558,12 @@ def test_sfincs_maps_like_the_2d(valley2d, cell):
     s = json.load(open(out["summary_json"]))
     assert s["method"] == "sfincs" and s["subgrid"] == (cell is None)
     assert s["sfincs_cell_size_m"] == (2 * s["cell_size_m"] if cell is None else cell)
-    assert s["water_in_hm3"] > 0 and 0 <= s["water_held_at_end_hm3"] < s["water_in_hm3"]
+    # the water over the flood window, counted as the 2D method counts it
+    assert s["water_in_hm3"] == pytest.approx(s2d["water_in_hm3"], rel=0.01)
+    assert s["water_held_at_start_hm3"] > 0 and s["water_held_at_end_hm3"] >= 0
+    assert s["water_out_hm3"] == pytest.approx(
+        s["water_in_hm3"] + s["water_held_at_start_hm3"] - s["water_held_at_end_hm3"])
+    assert s["water_out_hm3"] == pytest.approx(s2d["water_out_hm3"], rel=0.15)
     assert 0.6 * s2d["flooded_km2"] < s["flooded_km2"] < 1.6 * s2d["flooded_km2"]
     assert abs(s["max_depth_m"] - s2d["max_depth_m"]) < 0.5 * s2d["max_depth_m"]
     assert any("SFINCS done" in m for m in logs)

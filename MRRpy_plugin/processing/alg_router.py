@@ -20,9 +20,11 @@ Inputs (key ones — all config.py parameters are exposed)
   INUNDATION_MAP  : flood depth and extent maps from the river flow (inundation/)
   INUNDATION_METHOD : how to spread the water — quick water levels for every river
                     (HAND), a 2D flood simulation over one area, or the same
-                    simulation by the SFINCS program (found from the SFINCS_PATH
-                    environment variable or the PATH)
+                    simulation by the SFINCS program
   INUNDATION_AREA : west, south, east, north (degrees) — the area to map / simulate
+  SFINCS_PATH     : the SFINCS program; empty = the one 'MRRpy install-sfincs' set
+                    up, else the SFINCS_PATH environment variable or the PATH
+  SFINCS_CELL_SIZE_M : SFINCS cell size [m]; empty = 2 map cells
   PRECIP_METHOD   : uniform | thiessen | idw | imerg_thiessen | imerg_idw
                     | openmeteo_thiessen | openmeteo_idw | gridded
   GRID_FILES      : gridded rain — NetCDF file(s), a folder of GeoTIFFs, or a
@@ -70,6 +72,8 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
     INUNDATION_MAP = "INUNDATION_MAP"
     INUNDATION_METHOD = "INUNDATION_METHOD"
     INUNDATION_AREA = "INUNDATION_AREA"
+    SFINCS_PATH = "SFINCS_PATH"
+    SFINCS_CELL_SIZE_M = "SFINCS_CELL_SIZE_M"
     _AREA_OPTIONS = ["watershed", "whole_dem"]
     _FLOOD_METHODS = ["hand", "2d", "sfincs"]
 
@@ -225,6 +229,16 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
             self.INUNDATION_AREA,
             "Flood maps: area (west, south, east, north in degrees; empty = whole model area)",
             defaultValue="", optional=True
+        ))
+        self._add_advanced(QgsProcessingParameterFile(
+            self.SFINCS_PATH,
+            "Flood maps by SFINCS: the SFINCS program (empty = the one 'MRRpy install-sfincs' "
+            "set up)", optional=True
+        ))
+        self._add_advanced(QgsProcessingParameterNumber(
+            self.SFINCS_CELL_SIZE_M,
+            "Flood maps by SFINCS: cell size [m] (empty = 2 map cells)",
+            type=QgsProcessingParameterNumber.Double, minValue=0.0, optional=True
         ))
 
         # ── Routing parameters ────────────────────────────────────────────────
@@ -546,6 +560,9 @@ class RoutingAlgorithm(QgsProcessingAlgorithm):
                 cfg.INUNDATION_AREA = tuple(float(v) for v in _area.replace(";", ",").split(","))
             except ValueError:
                 cfg.INUNDATION_AREA = _area      # Config.validate() explains what is wrong
+        cfg.SFINCS_PATH = self.parameterAsFile(parameters, self.SFINCS_PATH, context) or None
+        cfg.SFINCS_CELL_SIZE_M = (self._optional_double(parameters, self.SFINCS_CELL_SIZE_M,
+                                                        context) or None)
 
         cfg.MANNINGS_N = self.parameterAsDouble(parameters, self.MANNINGS_N, context)
         cfg.TIME_STEP_SECONDS = self.parameterAsDouble(parameters, self.TIME_STEP, context)

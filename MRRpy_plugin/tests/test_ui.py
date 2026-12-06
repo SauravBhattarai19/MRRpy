@@ -395,6 +395,15 @@ def test_processing_alg_reads_gridded_rain(qgis_app):
         assert r.parameterDefinition(name) is not None, name
 
 
+def test_processing_alg_sets_up_sfincs(qgis_app):
+    from MRRpy_plugin.processing.alg_router import RoutingAlgorithm
+    r = RoutingAlgorithm()
+    r.initAlgorithm()
+    assert r._FLOOD_METHODS == list(_ENUM_CHOICES["INUNDATION_METHOD"])
+    for name in ("SFINCS_PATH", "SFINCS_CELL_SIZE_M"):
+        assert r.parameterDefinition(name) is not None, name
+
+
 def test_delineation_links_to_dem_stage(dialog):
     assert dialog.chk_dem.isChecked()
     dialog._on_dem_step_finished({"task": "delineate"})

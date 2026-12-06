@@ -64,7 +64,7 @@ account). In Python: `MRRpy.connect_earth_engine("ee-yourname")`.
 MRRpy install-sfincs                          # build it for the processor (Linux, macOS)
 MRRpy install-sfincs --gpu                    # build it for an NVIDIA graphics card
 MRRpy install-sfincs --program /path/sfincs   # check and remember a SFINCS you have
-MRRpy install-sfincs --check                  # which SFINCS MRRpy would use
+MRRpy install-sfincs --check                  # which SFINCS MRRpy would use (exit code 1: none)
 ```
 
 Needed only for `INUNDATION_METHOD: sfincs`. On Linux and macOS it downloads
