@@ -360,6 +360,21 @@ def test_mrrpy_home_on_each_system(monkeypatch, tmp_path):
     assert SI.mrrpy_home() == str(tmp_path / "mine")
 
 
+def test_sfincs_is_built_where_the_path_has_no_space(monkeypatch, tmp_path):
+    """The build tools fail on a path with a space, such as macOS's
+    'Application Support': SFINCS is then built in ~/.mrrpy/sfincs."""
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))           # Windows' ~
+    monkeypatch.setenv("MRRPY_HOME", str(tmp_path / "plain"))
+    assert SI.build_folder() == os.path.join(str(tmp_path / "plain"), "sfincs")
+    monkeypatch.setenv("MRRPY_HOME", str(tmp_path / "Application Support" / "MRRpy"))
+    assert SI.build_folder() == os.path.join(str(home), ".mrrpy", "sfincs")
+    assert SI.build_folder(str(tmp_path / "mine")) == str(tmp_path / "mine")
+    with pytest.raises(RuntimeError, match="--folder"):
+        SI.build_folder(str(tmp_path / "my builds"))
+
+
 def test_a_remembered_program_is_found(tmp_path, monkeypatch):
     monkeypatch.delenv("SFINCS_PATH", raising=False)
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))

@@ -47,13 +47,30 @@ def mrrpy_home():
     """MRRpy's own folder for programs and settings (``MRRPY_HOME`` overrides)."""
     if os.environ.get("MRRPY_HOME"):
         return os.path.expanduser(os.environ["MRRPY_HOME"])
+    home = os.path.expanduser("~")
     if sys.platform.startswith("win"):
-        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~\\AppData\\Local")
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local")
     elif sys.platform == "darwin":
-        base = os.path.expanduser("~/Library/Application Support")
+        base = os.path.join(home, "Library", "Application Support")
     else:
-        base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        base = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
     return os.path.join(base, "MRRpy")
+
+
+def build_folder(folder=None):
+    """Where SFINCS is built and kept: *folder*, else 'sfincs' in MRRpy's
+    folder.  The build tools fail on a path with a space (macOS's 'Application
+    Support'), so then ~/.mrrpy/sfincs is used instead."""
+    if folder:
+        root = os.path.abspath(os.path.expanduser(folder))
+    else:
+        root = os.path.join(mrrpy_home(), "sfincs")
+        if any(ch.isspace() for ch in root):
+            root = os.path.join(os.path.expanduser("~"), ".mrrpy", "sfincs")
+    if any(ch.isspace() for ch in root):
+        raise RuntimeError(f"SFINCS cannot be built in a folder whose path has a space ({root}): "
+                           "its build tools do not allow it. Choose another folder with --folder.")
+    return root
 
 
 def _registry():
@@ -246,7 +263,7 @@ def install_sfincs(program=None, gpu=False, version=SFINCS_VERSION, folder=None,
     gpu      build the graphics-card version (needs NVIDIA's nvfortran).
     version  the SFINCS release to build ('latest' for the newest); by default
              the one MRRpy was tested with.
-    folder   where to build and keep it (default: MRRpy's folder, mrrpy_home()).
+    folder   where to build and keep it (default: build_folder(), in MRRpy's folder).
     """
     if program:
         from .sfincs import find_sfincs, program_info
@@ -284,7 +301,7 @@ def install_sfincs(program=None, gpu=False, version=SFINCS_VERSION, folder=None,
                                "Install them, e.g.:\n" + _INSTALL_TOOLS
                                + "and run MRRpy install-sfincs --gpu again.")
     tag = _latest_tag() if version == "latest" else version
-    root = os.path.abspath(os.path.expanduser(folder or os.path.join(mrrpy_home(), "sfincs")))
+    root = build_folder(folder)
     kind = "gpu" if gpu else "cpu"
     prefix = os.path.join(root, f"{tag}-{kind}")
     os.makedirs(root, exist_ok=True)

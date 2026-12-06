@@ -90,4 +90,4 @@ jobs:
       - name: Build log
         if: failure()
         shell: bash
-        run: tail -n 80 ~/.local/share/MRRpy/sfincs/build-*.log ~/Library/Application\ Support/MRRpy/sfincs/build-*.log 2>/dev/null || true
+        run: tail -n 80 ~/.local/share/MRRpy/sfincs/build-*.log ~/.mrrpy/sfincs/build-*.log 2>/dev/null || true
