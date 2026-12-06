@@ -45,6 +45,9 @@ SPINUP_S = 24 * 3600.0      # [s] rivers filled at the starting flow before the 
 TREF = datetime(2000, 1, 1)  # SFINCS needs dates; times are counted from here
 BLOCKED_Z = 1.0e4           # [m] the level of a face no water can pass
 HUTHRESH = 0.01             # [m] a face carries water from this depth above its lowest pixel
+UVLIM = 10.0                # [m/s] SFINCS's speed limit (its default).  4 m/s held the water
+                            # back in steep rivers: 1–2 m above the 2D method's levels on the
+                            # Roshi Khola, Sept 2024 flood (10 m/s: within 0.2 m, CSI 0.96)
 G = 9.81
 MAX_MAP_CELLS = 30_000_000  # map cells in the area (the subgrid cells are f² fewer)
 
@@ -321,7 +324,7 @@ def write_model(folder, sg, t_stop, dt_map, src_xy, dis_t, dis_q, zsini, t_out=0
                 tref=_date(0), tstart=_date(0), tstop=_date(t_stop), tspinup=0.0,
                 t0out=float(t_out), dtmapout=float(dt_map), dtmaxout=float(t_stop),
                 alpha=0.5, theta=1.0,
-                huthresh=HUTHRESH, uvlim=4.0, advection=0, viscosity=0, coriolis=0, zsini=float(zsini), qinf=0.0,
+                huthresh=HUTHRESH, uvlim=UVLIM, advection=0, viscosity=0, coriolis=0, zsini=float(zsini), qinf=0.0,
                 inputformat="bin", outputformat="net", indexfile="sfincs.ind", mskfile="sfincs.msk",
                 depfile="sfincs.dep", srcfile="sfincs.src", disfile="sfincs.dis", storevelmax=1,
                 storevel=0, storetzsmax=0, btfilter=-1.0)
