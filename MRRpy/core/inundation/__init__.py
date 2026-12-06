@@ -6,7 +6,7 @@ A run with ``INUNDATION_MAP`` on records the discharge of every river cell and
 the water entering each river cell from its side (recorder.py) and saves the
 river network (snapshot.py).  ``make_flood_maps`` then draws the maps on the
 run's original DEM or a finer one with least-cost flow paths (finegrid.py),
-on the ground as it is (no channel cut below the DEM), by one of two methods
+on the ground as it is (no channel cut below the DEM), by one of three methods
 (``INUNDATION_METHOD``):
 
 * ``hand`` — each reach's flow becomes a water level with a synthetic rating
@@ -15,6 +15,9 @@ on the ground as it is (no channel cut below the DEM), by one of two methods
 * ``2d`` — the water is moved in two dimensions over one area, with the
   routed rivers flowing in (model2d.py, solver2d.py).  Slower, more exact:
   water spreads, ponds and backs up as it does on the ground.
+* ``sfincs`` — the same 2D simulation run by the SFINCS program (sfincs.py),
+  installed by the user: on larger cells holding the fine ground in subgrid
+  tables, and on a graphics card when the program was built for one.
 """
 
 import os
@@ -56,9 +59,13 @@ def make_flood_maps(cfg, log=print, out_dir=None, cache_dir=None):
             grid = routing_flood_grid(arrays, meta)
     out_dir = out_dir or os.path.join(getattr(cfg, "OUTPUT_DIR", "output/"), "inundation")
     area = getattr(cfg, "INUNDATION_AREA", None)
-    if str(getattr(cfg, "INUNDATION_METHOD", "hand") or "hand") == "2d":
+    method = str(getattr(cfg, "INUNDATION_METHOD", "hand") or "hand")
+    if method == "2d":
         from .model2d import make_2d_flood_maps
         paths = make_2d_flood_maps(cfg, arrays, meta, grid, out_dir, log=log)
+    elif method == "sfincs":
+        from .sfincs import make_sfincs_flood_maps
+        paths = make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=log)
     else:
         paths = write_outputs(FloodModel(grid, arrays, meta), out_dir, area, log=log)
     if getattr(cfg, "INUNDATION_ANIMATION", True):

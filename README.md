@@ -28,16 +28,15 @@ check that no water was lost. It runs offline with your own data, or fetches
 what is missing (elevation, satellite or weather-model rain, soil, land cover),
 so even an ungauged basin can be modelled in minutes.
 
-## What's new in 1.0
+## What's new in 1.1
 
-- **Flood maps.** Depth and extent maps from the routed flow, either `hand`
-  (the whole basin in seconds) or `2d`, a 2D flood simulation of a town or
-  valley, with finer terrain than the model grid if you have it.
-- **Forecasts.** Rain from the world's weather models (ECMWF, GFS, ICON, …)
-  through [Open-Meteo](https://open-meteo.com), for past storms or up to 16 days
-  ahead. No account needed.
-- **Restart files.** Save the model state and continue from it later, for
-  forecasts that run again every few hours.
+- **Flood maps by SFINCS.** `INUNDATION_METHOD: sfincs` runs the 2D flood
+  simulation with the free SFINCS program, which is fast on a graphics card.
+  `MRRpy install-sfincs` installs it with one command.
+- **Rain from your own maps.** `PRECIP_METHOD: gridded` reads rain grids from
+  NetCDF files or a stack of GeoTIFFs.
+- **Map projection chosen for you.** `TARGET_CRS_EPSG` now defaults to `auto`,
+  the UTM zone of the outlet.
 
 Full list in the [changelog](CHANGELOG.md).
 
@@ -60,8 +59,7 @@ the zip includes a copy of MRRpy.
 from MRRpy import Config, run_pipeline
 
 cfg = Config(DEM_PATH="dem.tif", OUTPUT_DIR="results/",
-             OUTPUT_POINT=(27.632, 85.293),   # (lat, lon) of the outlet
-             TARGET_CRS_EPSG="EPSG:32645")    # a projection in metres (UTM zone)
+             OUTPUT_POINT=(27.632, 85.293))   # (lat, lon) of the outlet
 run_pipeline(cfg)                             # → results/hydrograph.csv
 ```
 
@@ -69,7 +67,7 @@ Add flood maps of a town or valley:
 
 ```python
 cfg = Config(DEM_PATH="dem.tif", OUTPUT_DIR="results/",
-             OUTPUT_POINT=(27.632, 85.293), TARGET_CRS_EPSG="EPSG:32645",
+             OUTPUT_POINT=(27.632, 85.293),
              INUNDATION_MAP=True, INUNDATION_METHOD="2d",
              INUNDATION_AREA=(85.276, 27.595, 85.325, 27.683))  # lon/lat box
 run_pipeline(cfg)                             # → results/inundation/flood_depth_max.tif
@@ -94,7 +92,7 @@ commented settings file, and `MRRpy explain <SETTING>` explains any setting.
 | **Rain** | Rain gauges (Thiessen or IDW), NASA IMERG satellite rain, Open-Meteo weather models and forecasts, your own rain maps (NetCDF or GeoTIFF), or one uniform rate. Optional rain/snow split by elevation. |
 | **Runoff** | SCS Curve Number, or physical mechanisms in any combination: Green–Ampt infiltration (with soil drying between storms), saturated source areas (VSA), impervious cities. Soil and land cover from global maps or your own rasters. |
 | **Routing** | Kinematic wave, Muskingum–Cunge, or a semi-implicit diffusion wave (backwater, flat valleys), through every grid cell and a river channel sized from the 2-year flood. Water entering from upstream can be added as a hydrograph. |
-| **Flood maps** | HAND for the whole basin, or a 2D flood simulation of a chosen area, on the model's DEM or a finer one (e.g. lidar). Depth, extent, speed, time of the peak, duration, animations. |
+| **Flood maps** | HAND for the whole basin, or a 2D flood simulation of a chosen area (by MRRpy, or by the SFINCS program on a graphics card), on the model's DEM or a finer one (e.g. lidar). Depth, extent, speed, time of the peak, duration, animations. |
 | **Outputs** | Hydrograph, flow and depth at named points, maps and animations of depth and flow, peak GeoTIFFs, an always-on water-balance check, restart files. |
 | **Speed** | NumPy and Numba on the CPU, or CuPy on an NVIDIA GPU, with automatic fallback to the CPU. |
 | **Interfaces** | Python API, a command line with a question-and-answer wizard, a Jupyter form and a QGIS plugin, all driven by one `Config`. |
@@ -131,7 +129,7 @@ you use it in your work, please cite it:
 
 > Bhattarai, S., Pradhan, N. R., and Talchabhadel, R. (2026). *MRRpy: A modular
 > Python model for distributed rainfall–runoff, flood routing, and inundation
-> mapping* (version 1.0.0) [Computer software].
+> mapping* (version 1.1.0) [Computer software].
 > https://github.com/SauravBhattarai19/MRRpy
 
 ```bibtex
@@ -140,7 +138,7 @@ you use it in your work, please cite it:
   title   = {{MRRpy}: A modular {Python} model for distributed rainfall--runoff,
              flood routing, and inundation mapping},
   year    = {2026},
-  version = {1.0.0},
+  version = {1.1.0},
   url     = {https://github.com/SauravBhattarai19/MRRpy}
 }
 ```

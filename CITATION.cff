@@ -25,8 +25,8 @@ authors:
     given-names: Rocky
     orcid: "https://orcid.org/0000-0003-0526-7663"
     affiliation: "Department of Civil and Environmental Engineering, Jackson State University, Jackson, MS, USA"
-version: 1.0.0
-date-released: "2026-11-09"
+version: 1.1.0
+date-released: "2026-12-06"
 license: MIT
 repository-code: "https://github.com/SauravBhattarai19/MRRpy"
 url: "https://mrrpy.readthedocs.io"

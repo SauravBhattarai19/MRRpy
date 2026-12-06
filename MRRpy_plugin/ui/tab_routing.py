@@ -68,6 +68,7 @@ _FLOOD_DEM_LABELS = {
 _FLOOD_METHOD_LABELS = {
     "hand": "Quick — water levels for every river (HAND)",
     "2d": "Flood simulation over one area (2D) — more exact, slower",
+    "sfincs": "Flood simulation by the SFINCS program — fast on a graphics card",
 }
 
 
@@ -524,8 +525,30 @@ class TabRouting(QWidget):
             "Flood simulation (2D): the water moves over the ground of one area with\n"
             "the routed rivers flowing in, so it spreads, ponds and backs up as it\n"
             "really does — closer to measured flood levels in every test, but takes\n"
-            "minutes. Set the area below to the town or valley you care about.")
+            "minutes. Set the area below to the town or valley you care about.\n"
+            "SFINCS: the same flood simulation by the free SFINCS program, which you\n"
+            "install yourself — about 10 times faster on a graphics card.")
         form.addRow("How to spread the water:", self.flood_method)
+
+        self.sfincs_path = QgsFileWidget()
+        self.sfincs_path.setStorageMode(QgsFileWidget.GetFile)
+        self.sfincs_path.setToolTip(
+            "The SFINCS program file. Empty: the one 'MRRpy install-sfincs' set up\n"
+            "(run it once in a terminal to get SFINCS), else the SFINCS_PATH\n"
+            "environment variable or 'sfincs' on the PATH.")
+        form.addRow("SFINCS program:", self.sfincs_path)
+
+        self.sfincs_cell = QDoubleSpinBox()
+        self.sfincs_cell.setRange(0.0, 1000.0)
+        self.sfincs_cell.setDecimals(1)
+        self.sfincs_cell.setSuffix(" m")
+        self.sfincs_cell.setSpecialValueText("2 map cells")
+        self.sfincs_cell.setToolTip(
+            "SFINCS computes on cells this wide and keeps the finer ground inside\n"
+            "them in tables; the maps are drawn on the fine ground. Larger is faster.\n"
+            "The map's own cell size gives the same water levels as the 2D method;\n"
+            "2 map cells (the default) ran about 5 times faster, water about 0.2 m lower.")
+        form.addRow("SFINCS cell size:", self.sfincs_cell)
 
         self.flood_dem = QComboBox()
         for name in flood_dem_choices():
@@ -684,6 +707,7 @@ class TabRouting(QWidget):
         self._rb_gpu.toggled.connect(self._apply_disclosure)
         self.flood_maps.toggled.connect(self._apply_disclosure)
         self.flood_dem.currentIndexChanged.connect(self._apply_disclosure)
+        self.flood_method.currentIndexChanged.connect(self._apply_disclosure)
 
     def uses_gee(self) -> bool:
         """LULC / LCZ Manning's n is downloaded from Earth Engine."""
@@ -744,6 +768,9 @@ class TabRouting(QWidget):
             _set_row_visible(self._flood_form, w, flood)
         _set_row_visible(self._flood_form, self.flood_dem_path,
                          flood and self.flood_dem.currentData() == "file")
+        sfincs = flood and self.flood_method.currentData() == "sfincs"
+        for w in (self.sfincs_path, self.sfincs_cell):
+            _set_row_visible(self._flood_form, w, sfincs)
 
     def _on_channel_override_toggled(self, on):
         if not on:
@@ -869,6 +896,8 @@ class TabRouting(QWidget):
         area = getattr(cfg, "INUNDATION_AREA", None)
         self.flood_area.setText(", ".join(f"{float(v):g}" for v in area) if area else "")
         self.flood_animation.setChecked(bool(getattr(cfg, "INUNDATION_ANIMATION", True)))
+        self.sfincs_path.setFilePath(getattr(cfg, "SFINCS_PATH", None) or "")
+        self.sfincs_cell.setValue(float(getattr(cfg, "SFINCS_CELL_SIZE_M", None) or 0.0))
         self.min_slope.setValue(float(cfg.MIN_SLOPE))
         self.min_depth.setValue(float(cfg.MIN_DEPTH_M))
         self.slope_cap.setValue(float(getattr(cfg, "MANNING_SLOPE_CAP", None) or 0.0))
@@ -949,6 +978,8 @@ class TabRouting(QWidget):
         cfg.INUNDATION_DEM_PATH = self.flood_dem_path.filePath() or None
         cfg.INUNDATION_AREA = self._parse_area(self.flood_area.text())
         cfg.INUNDATION_ANIMATION = self.flood_animation.isChecked()
+        cfg.SFINCS_PATH = self.sfincs_path.filePath() or None
+        cfg.SFINCS_CELL_SIZE_M = self.sfincs_cell.value() or None
         cfg.MIN_SLOPE = self.min_slope.value()
         cfg.MIN_DEPTH_M = self.min_depth.value()
         cfg.MANNING_SLOPE_CAP = self.slope_cap.value() or None

@@ -974,9 +974,14 @@ PARAMS = [
       "the ground of one area, with the routed rivers flowing in: slower, but water "
       "spreads, ponds and backs up as it really does. It was closer to measured "
       "flood levels in every test. Use it for the town or valley you care about "
-      "(set the area below).", "choice", when=(_FLOOD,),
+      "(set the area below). sfincs runs the same 2D simulation with the free SFINCS "
+      "program, which you install yourself: about 10 times faster on a graphics card, "
+      "about as fast as 2d on a processor unless its cells are larger.", "choice",
+      when=(_FLOOD,),
       choice_labels={"hand": "hand — quick water levels for every river",
-                     "2d": "2d — flood simulation over one area (more exact, slower)"}),
+                     "2d": "2d — flood simulation over one area (more exact, slower)",
+                     "sfincs": "sfincs — the same flood simulation by the SFINCS program "
+                               "(fast on a graphics card; install SFINCS first)"}),
     P("INUNDATION_AREA", "outputs", "Area for the flood maps",
       "The box to map, in longitude/latitude degrees, e.g. a town or a valley. "
       "The flow still comes from the whole basin. For the 2D simulation, put the "
@@ -1003,6 +1008,21 @@ PARAMS = [
       "finest resolution.", "float", unit="m", level="advanced", optional=True,
       none_label="the dataset's finest", min=0, min_exclusive=True,
       when=(_FLOOD, ("INUNDATION_DEM", NotIn("model_grid", "file"))), example=30.0),
+    P("SFINCS_PATH", "outputs", "SFINCS program",
+      "Where the SFINCS program is: the program file or its folder. Empty finds the "
+      "one 'MRRpy install-sfincs' set up (run it once to get SFINCS), else the "
+      "SFINCS_PATH environment variable or 'sfincs' on the PATH.", "file",
+      optional=True, none_label="the one MRRpy install-sfincs set up",
+      when=(_FLOOD, ("INUNDATION_METHOD", In("sfincs"))), example="~/sfincs/bin/sfincs"),
+    P("SFINCS_CELL_SIZE_M", "outputs", "SFINCS cell size",
+      "SFINCS computes on cells this wide and keeps the finer ground of the map inside "
+      "each cell in tables; the maps are drawn on the fine ground. Larger cells are "
+      "faster but put the peak water lower. Empty uses 2 map cells (20 m on a 10 m "
+      "map): in a test, about 5 times faster than the map's own cells, with the same "
+      "flood extent and the peak water about 0.2 m lower (4 map cells: 0.4 m lower). "
+      "The map's own cell size gives the water levels of the 2d method.", "float", unit="m", level="advanced",
+      optional=True, none_label="2 map cells", min=0, min_exclusive=True,
+      when=(_FLOOD, ("INUNDATION_METHOD", In("sfincs"))), example=40.0),
     P("INUNDATION_ANIMATION", "outputs", "Flood animation (GIF)",
       "Also write an animation of the largest flood spreading and draining, with "
       "the hydrograph beside it.", "bool", when=(_FLOOD,)),

@@ -58,6 +58,26 @@ the project works. Problems such as "not signed in" or "project not registered"
 are explained in plain words. `--force` signs in again (e.g. with another
 account). In Python: `MRRpy.connect_earth_engine("ee-yourname")`.
 
+### `install-sfincs` — get SFINCS for SFINCS flood maps
+
+```bash
+MRRpy install-sfincs                          # build it for the processor (Linux, macOS)
+MRRpy install-sfincs --gpu                    # build it for an NVIDIA graphics card
+MRRpy install-sfincs --program /path/sfincs   # check and remember a SFINCS you have
+MRRpy install-sfincs --check                  # which SFINCS MRRpy would use (exit code 1: none)
+```
+
+Needed only for `INUNDATION_METHOD: sfincs`. On Linux and macOS it downloads
+SFINCS's free source code from Deltares's GitHub page and builds it on your
+computer in a minute or two: with your computer's compilers if they are there,
+otherwise with compilers it fetches from conda-forge into its own folder (it
+needs conda or micromamba for that; no administrator rights). It then runs a
+small test and remembers the program, so `SFINCS_PATH` is not needed. On
+Windows, it opens Deltares's download page: download SFINCS there (you accept
+Deltares's free licence), then pass the program with `--program`. `--gpu`
+needs NVIDIA's free HPC compilers (`nvfortran`). In Python:
+`MRRpy.install_sfincs()`.
+
 ### `validate` — pre-flight checks
 
 ```bash

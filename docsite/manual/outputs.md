@@ -115,6 +115,75 @@ water level within 0.2–0.4 m. It needs more time: on a 32-core workstation a
 River box (575,000 cells of 30 m) 15 days of flood in 5 minutes; expect a few
 times longer on a laptop. Use it for the town or valley you care about; [Example 13](../examples/flood-2d-town.md) has the steps, how big to make the area and measured times at five places.
 
+**`sfincs` — the same flood simulation by the SFINCS program.** SFINCS
+(Leijnse et al. 2021; van Ormondt et al. 2025) is a free flood model from
+Deltares that you install yourself; it is not part of MRRpy. MRRpy builds the
+same area as `2d` (the ground as it is, the roughness, the rivers flowing in, the
+local inflow and the edges the water leaves by), writes SFINCS's input files,
+runs the program and reads its water levels back into the same maps. It is fast
+for two reasons:
+
+* **Larger cells that remember the fine ground.** SFINCS computes on cells
+  `SFINCS_CELL_SIZE_M` wide (by default 2 map cells: 20 m on a 10 m map) and
+  keeps the ground of the map's cells inside each one in tables: how much water
+  the cell holds at each level, and how much passes to its neighbour. MRRpy
+  works out these tables itself. The maps are drawn on the fine ground.
+* **A graphics card,** when your copy of SFINCS was built for one.
+
+On the 139 km² South River box (Georgia, March 2024 flood; 1.4 million map
+cells of 10 m), where `2d` took 234 s on a 32-core processor and matched a
+radar image of the flood with a CSI of 0.51:
+
+| SFINCS cells | One graphics card | 32-core processor | Flood extent against the radar image (CSI) | Peak water against `2d` (median) |
+|---|---|---|---|---|
+| 10 m (`SFINCS_CELL_SIZE_M: 10`) | 95 s | about 1,100 s | 0.50 | 0.04 m higher |
+| 20 m (the default), 10 m ground in tables | 20 s | 184 s | 0.53 | 0.18 m lower |
+| 40 m, 10 m ground in tables | 14 s | 29 s | 0.55 | 0.44 m lower |
+
+The times include writing the files and drawing the maps. The large gain needs
+a graphics card: on a processor, SFINCS on 20 m cells took about as long as
+`2d`. Larger cells are faster and flood about the same area, but put the peak
+water lower; the map's own cell size gives the levels of `2d`. On a processor,
+set `OMP_NUM_THREADS` to the number of physical cores: the program on all 192
+threads of the test computer took 263 s instead of 184 s.
+
+To use it:
+
+1. Get SFINCS once per computer:
+
+    ```bash
+    MRRpy install-sfincs          # add --gpu for an NVIDIA graphics card
+    ```
+
+    On Linux and macOS this builds SFINCS from its free source code on your
+    computer (a minute or two) and remembers it. On Windows it opens
+    Deltares's download page; download SFINCS there, then run
+    `MRRpy install-sfincs --program C:\path\to\sfincs.exe`. A SFINCS you
+    already have works too: pass it with `--program`, set `SFINCS_PATH` (the
+    program file or its folder), or put it on the `PATH` as `sfincs`.
+    `MRRpy validate` says if none is found. Details:
+    [`install-sfincs`](../reference/cli.md).
+2. Choose it:
+
+```yaml
+INUNDATION_MAP: true
+INUNDATION_METHOD: sfincs
+INUNDATION_AREA: [-84.265, 33.615, -84.115, 33.700] # west, south, east, north
+```
+
+SFINCS's own input and output files are kept in `inundation/sfincs/`, with its
+log in `sfincs_log.txt`; if it stops with an error, the log's last lines are
+shown.
+
+**Licences.** SFINCS belongs to Deltares and is not part of MRRpy. Its source
+code is free software under the GNU GPL-3.0: anyone may build and use it, which
+is what `install-sfincs` does on your own computer, keeping a copy of the
+licence beside the program. Deltares's ready-made programs (Windows, Docker)
+are free under the Deltares SFINCS Freeware licence, which you accept when you
+download them and which does not allow passing them on, so MRRpy never
+downloads or ships them itself. MRRpy only writes SFINCS's input files, starts
+the program and reads its results.
+
 **Finer maps.** The maps can be drawn on a finer DEM than the model ran on: the
 flow of each routed river cell is passed to the fine river nearby that drains
 about the same area. `INUNDATION_DEM: auto` does this by itself when the run
@@ -144,12 +213,13 @@ The maps are written to `inundation/` in the results folder:
 | `flood_extent_max.tif`, `flood_extent_max.geojson` | where there was water (raster 1/0, and outlines with their area in km²) |
 | `flood_animation.gif` | the largest flood spreading and draining, with the hydrograph (`INUNDATION_ANIMATION`) |
 | `flood_time_of_max_hours.tif`, `flood_first_wet_hours.tif`, `flood_duration_hours.tif` | when the water was deepest, when it first passed 10 cm, and for how many hours |
-| `inundation_summary.json` | the method and grid used, area under water, deepest water, how the flow was passed to a finer DEM; for `2d` also the period simulated, the water balance and any place the flood reached the edge |
+| `inundation_summary.json` | the method and grid used, area under water, deepest water, how the flow was passed to a finer DEM; for `2d` and `sfincs` also the period simulated, the water balance and any place the flood reached the edge |
 | `hand.tif` (`hand`) | height of every cell above its nearest river (m) |
 | `reaches.csv`, `reaches.geojson` (`hand`) | each reach: length, slope, channel width, peak flow, water level above the DEM's river surface, flooded area |
 | `rating_curves.csv` (`hand`) | each reach's water level against flow and flooded area |
-| `flood_velocity_max.tif` (`2d`) | the fastest flow at each place (m/s), where the water was at least 10 cm deep |
-| `inflows.csv` (`2d`) | each river flowing into the area (where, drainage area, peak flow) and the local inflow |
+| `flood_velocity_max.tif` (`2d`, `sfincs`) | the fastest flow at each place (m/s), where the water was at least 10 cm deep |
+| `inflows.csv` (`2d`, `sfincs`) | each river flowing into the area (where, drainage area, peak flow) and the local inflow |
+| `sfincs/` (`sfincs`) | SFINCS's input files, its results (`sfincs_map.nc`) and its log |
 | `network.npz`, `flood_model.npz` | the data to redraw the maps |
 
 To redraw the maps (another area, another DEM, the other method) without
@@ -173,7 +243,7 @@ animate_inundation(out, start_hours=20, end_hours=60, out_path="flood.gif")
     satellite image? Optical satellites (Sentinel-2, Landsat) cannot see water
     under trees, so a correct map can show more water than they do.
 
-<!-- settings: INUNDATION_MAP INUNDATION_METHOD INUNDATION_AREA INUNDATION_DEM INUNDATION_DEM_PATH INUNDATION_DEM_SCALE_M INUNDATION_ANIMATION -->
+<!-- settings: INUNDATION_MAP INUNDATION_METHOD INUNDATION_AREA INUNDATION_DEM INUNDATION_DEM_PATH INUNDATION_DEM_SCALE_M INUNDATION_ANIMATION SFINCS_PATH SFINCS_CELL_SIZE_M -->
 
 ## 6.4 Computer: CPU or GPU
 

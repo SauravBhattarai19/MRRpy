@@ -487,10 +487,13 @@ def test_2d_area_with_a_river_flowing_in(valley2d):
     at its top edge with the routed flow of the river cell just above it
     (scaled by the ratio of the drainage areas on the two flow-path grids), and
     leaves at the bottom edge."""
+    import shutil
     tmp, dem, _cfg2, _out, _s = valley2d
     from pyproj import Transformer
     from MRRpy.core.inundation.snapshot import load_snapshot, snapshot_path
-    cfg = _cfg(tmp, dem, "kin2d", INUNDATION_METHOD="2d", INUNDATION_AREA=_box_lonlat(25, 50, 5, 36))
+    # its own folder: the whole-area 2D maps in kin2d stay for the tests after it
+    shutil.copytree(str(tmp / "kin2d"), str(tmp / "box2d"), dirs_exist_ok=True)
+    cfg = _cfg(tmp, dem, "box2d", INUNDATION_METHOD="2d", INUNDATION_AREA=_box_lonlat(25, 50, 5, 36))
     logs = []
     out = run_pipeline(cfg, stages=["inundation"], on_log=logs.append)
     s = json.load(open(out["summary_json"]))
@@ -529,6 +532,47 @@ def test_2d_needs_the_local_inflow(valley2d):
     assert json.load(open(out["summary_json"]))["method"] == "hand"
     for stale in ("flood_velocity_max.tif", "inflows.csv"):
         assert not os.path.exists(os.path.join(str(tmp / "old"), "inundation", stale))
+
+
+# ── The same simulation by the SFINCS program ────────────────────────────────
+def _sfincs_program():
+    from MRRpy.core.inundation.sfincs import find_sfincs
+    return find_sfincs()
+
+
+@pytest.mark.skipif(_sfincs_program() is None,
+                    reason="SFINCS is not installed (set SFINCS_PATH to run this test)")
+@pytest.mark.parametrize("cell", [None, 30.0])
+def test_sfincs_maps_like_the_2d(valley2d, cell):
+    """SFINCS on the same box: the same map files, all the water accounted for,
+    and about the flood of the 2D method (on the map's own cells and on 2-cell
+    subgrid cells)."""
+    import shutil
+    tmp, dem, _cfg2, _out, _s = valley2d
+    s2d = json.load(open(_out["summary_json"]))
+    name = f"sfincs{int(cell or 0)}"
+    shutil.copytree(str(tmp / "kin2d"), str(tmp / name), dirs_exist_ok=True)
+    cfg = _cfg(tmp, dem, name, INUNDATION_METHOD="sfincs", SFINCS_CELL_SIZE_M=cell)
+    logs = []
+    out = run_pipeline(cfg, stages=["inundation"], on_log=logs.append)
+    for key in ("flood_depth_max", "flood_extent_max", "flood_velocity_max", "inflows_csv",
+                "summary_json", "flood_model"):
+        assert os.path.isfile(out[key]), key
+    s = json.load(open(out["summary_json"]))
+    assert s["method"] == "sfincs" and s["subgrid"] == (cell is None)
+    assert s["sfincs_cell_size_m"] == (2 * s["cell_size_m"] if cell is None else cell)
+    # the water over the flood window, counted as the 2D method counts it
+    assert s["water_in_hm3"] == pytest.approx(s2d["water_in_hm3"], rel=0.01)
+    assert s["water_held_at_start_hm3"] > 0 and s["water_held_at_end_hm3"] >= 0
+    assert s["water_out_hm3"] == pytest.approx(
+        s["water_in_hm3"] + s["water_held_at_start_hm3"] - s["water_held_at_end_hm3"])
+    assert s["water_out_hm3"] == pytest.approx(s2d["water_out_hm3"], rel=0.15)
+    assert 0.6 * s2d["flooded_km2"] < s["flooded_km2"] < 1.6 * s2d["flooded_km2"]
+    assert abs(s["max_depth_m"] - s2d["max_depth_m"]) < 0.5 * s2d["max_depth_m"]
+    assert any("SFINCS done" in m for m in logs)
+    from MRRpy.core.inundation.mapping import SavedFlood
+    fm = SavedFlood(out["flood_model"])
+    assert fm.times_s.size > 5                              # depth frames for the animation
 
 
 # ── A finer DEM cut out of the basin ─────────────────────────────────────────

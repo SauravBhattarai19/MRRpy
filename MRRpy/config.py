@@ -76,7 +76,7 @@ _ENUM_CHOICES = {
     "CHANNEL_GEOMETRY":      ["order", "area", "discharge"],
     "MODEL_AREA":            ["watershed", "whole_dem"],
     "INUNDATION_DEM":        ["auto", "model_grid", "file"] + list(_DEM_CATALOG),
-    "INUNDATION_METHOD":     ["hand", "2d"],
+    "INUNDATION_METHOD":     ["hand", "2d", "sfincs"],
 }
 
 # Fixed-choice options that may also be None (None = "use the default rule").
@@ -563,6 +563,9 @@ class Config:
     # the land below it (Height Above Nearest Drainage); quick, whole network.
     # '2d': a 2D flood simulation over INUNDATION_AREA with the routed rivers
     # flowing in; slower, water spreads and backs up as on the ground.
+    # 'sfincs': the same 2D simulation run by the SFINCS program (installed
+    # separately, SFINCS_PATH), on larger cells that keep the fine ground in
+    # tables; much faster, on a graphics card faster still.
     INUNDATION_METHOD: str = "hand"
     INUNDATION_AREA = None           # (west, south, east, north) degrees; None → whole model area
     # Elevation data for the maps: 'auto' (the run's Earth Engine DEM at its native
@@ -572,6 +575,8 @@ class Config:
     INUNDATION_DEM_PATH = None       # GeoTIFF used when INUNDATION_DEM='file'
     INUNDATION_DEM_SCALE_M = None    # [m] download resolution; None → the dataset's native
     INUNDATION_ANIMATION: bool = True     # flood_animation.gif of the largest flood
+    SFINCS_PATH = None               # the SFINCS program (or its folder); None → $SFINCS_PATH, then 'sfincs' on the PATH
+    SFINCS_CELL_SIZE_M = None        # [m] SFINCS cell; None → 2 map cells (20 m on a 10 m map)
 
     # ── Restart: carry on from a saved model state ───────────────────────────
     # RESTART_FROM: a state file written by an earlier run (SAVE_STATE_AT_HOURS);
@@ -1038,6 +1043,16 @@ class Config:
             if self.INUNDATION_DEM_SCALE_M is not None and not float(self.INUNDATION_DEM_SCALE_M) > 0:
                 errors.append(f"INUNDATION_DEM_SCALE_M must be > 0 or None "
                               f"(got {self.INUNDATION_DEM_SCALE_M}).")
+            if self.INUNDATION_METHOD == "sfincs":
+                from .core.inundation.sfincs import INSTALL_HELP, find_sfincs
+                if find_sfincs(self.SFINCS_PATH) is None:
+                    where = (f" at SFINCS_PATH = {self.SFINCS_PATH!r}" if self.SFINCS_PATH
+                             else "")
+                    errors.append(f"INUNDATION_METHOD is 'sfincs' but the SFINCS program was "
+                                  f"not found{where}. {INSTALL_HELP}")
+                if self.SFINCS_CELL_SIZE_M is not None and not float(self.SFINCS_CELL_SIZE_M) > 0:
+                    errors.append(f"SFINCS_CELL_SIZE_M must be > 0 or None "
+                                  f"(got {self.SFINCS_CELL_SIZE_M}).")
 
         # Restart files: the dynamic scheme (under development) has no restart,
         # and saves must land on output times (the steps are clamped there).

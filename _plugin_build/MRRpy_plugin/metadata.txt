@@ -2,13 +2,14 @@
 name=MRRpy_plugin
 qgisMinimumVersion=3.16
 description=QGIS interface to MRRpy, a distributed rainfall–runoff and flood-routing model: DEM preprocessing and watershed delineation, gauge or IMERG satellite rainfall, physical (VSA saturation-excess / Green-Ampt / impervious) or SCS-CN runoff, and kinematic, diffusive, Muskingum–Cunge, dynamic or semi-implicit diffusive routing, with optional GPU (CuPy/CUDA) acceleration.
-version=4.0.0
+version=4.1.0
 author=ORISE / Saurav Bhattarai
 email=saurav.bhattarai.1999@gmail.com
 
 about=MRRpy_plugin runs the MRRpy model directly inside QGIS. It supports:
   - Guided watershed delineation: analyze terrain, pick the outlet on the drawn stream network, delineate (pyflwdir or pysheds)
-  - Precipitation: uniform, Thiessen, IDW, and NASA GPM IMERG V07 satellite (Thiessen/IDW) via Google Earth Engine, with an optional rain/snow elevation partition
+  - Precipitation: uniform, Thiessen, IDW, NASA GPM IMERG V07 satellite (Thiessen/IDW) via Google Earth Engine, Open-Meteo weather models, and your own rain maps (NetCDF or GeoTIFF), with an optional rain/snow elevation partition
+  - Flood depth and extent maps: HAND, MRRpy's 2D flood simulation, or the SFINCS program
   - Runoff: none, runoff coefficient, pre-computed raster, SCS-CN (scalar / GCN250 / raster), and physical composable mechanisms (VSA-OPM saturation-excess, Green-Ampt infiltration-excess, urban impervious)
   - Optional SERVES soil-moisture deficit, SoilGrids texture, HiHydroSoil Ksat and ESA WorldCover / WUDAPT LCZ land cover via Earth Engine
   - Five routing schemes: kinematic, diffusive, Muskingum–Cunge, dynamic (local-inertial) and semi-implicit diffusive, with confined channels and adaptive time-stepping
@@ -29,7 +30,11 @@ deprecated=False
 server=False
 hasProcessingProvider=yes
 
-changelog=4.0.0
+changelog=4.1.0
+  - Tracks the MRRpy 1.1 core: flood maps by the SFINCS program (a third flood-map method on the Routing tab and in the Processing algorithm, with the program and its cell size); install SFINCS with 'MRRpy install-sfincs'
+  - Rain from your own maps: NetCDF file(s) or a stack of GeoTIFFs, on the Precipitation tab and in the Processing algorithm
+  - A settings file with the map projection "auto" (the new core default) opens with the outlet's UTM zone on the DEM tab
+  4.0.0
   - Tracks the MRRpy 1.0 core: flood depth and extent maps (HAND or 2D) from the routed flow, with a flood-maps group on the Routing tab and Load Flood Maps / Open Flood Animation on the Results tab
   - Open-Meteo weather-model rain (past storms or forecasts up to 16 days ahead), no account needed
   - Virtual gauges and saved maps use the routing DEM's own coordinate system

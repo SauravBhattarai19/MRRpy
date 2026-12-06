@@ -263,7 +263,9 @@ class TabResults(QWidget):
                 s = json.load(fh)
         except (OSError, KeyError, ValueError):
             return ""
-        how = "2D flood simulation" if s.get("method") == "2d" else "quick water levels (HAND)"
+        how = {"2d": "2D flood simulation",
+               "sfincs": "2D flood simulation (SFINCS)"}.get(s.get("method"),
+                                                             "quick water levels (HAND)")
         text = (f"Flood maps by {how} on {s['grid']}: {s['flooded_km2']:.2f} km² under water "
                 f"(rivers included), deepest {s['max_depth_m']:.2f} m")
         if s.get("max_speed_m_s") is not None:

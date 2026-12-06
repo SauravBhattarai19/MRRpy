@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "MRRpy"
-version = "1.0.0"
+version = "1.1.0"
 description = "MRRpy (Multi-Mechanism Runoff and Routing): distributed, physics-based rainfall-runoff, flood routing and flood maps from a DEM and a storm: gauge, NASA IMERG or weather-model rain; SCS-CN, Green-Ampt, VSA and impervious runoff; kinematic, Muskingum-Cunge or semi-implicit diffusive routing; HAND or 2D flood depth maps; optional Google Earth Engine data and NVIDIA GPU."
 readme = "README.md"
 requires-python = ">=3.9"

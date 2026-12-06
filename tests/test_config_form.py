@@ -654,14 +654,15 @@ def test_show_results_explains_missing_or_unfinished(tmp_path):
 def test_form_stays_light():
     """Every widget is a model the browser must rebuild before the form shows
     (slow in VS Code).  Shared layouts/styles keep the count down; this guards
-    against it creeping back up (it was 2,214 before sharing)."""
+    against it creeping back up (it was 2,214 before sharing; 1,308 with the
+    SFINCS settings)."""
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
         before = set(W.Widget.widgets)
         ConfigForm(map=False)
         created = len(set(W.Widget.widgets) - before)
-    assert created < 1300, created
+    assert created < 1320, created
 
 
 def test_results_list_warnings_from_the_log(tmp_path):

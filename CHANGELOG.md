@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-06
 
 ### Added
 - **Map projection chosen for you** ([#9](https://github.com/SauravBhattarai19/MRRpy/issues/9)).
@@ -29,6 +29,28 @@
   plugin (tab and Processing algorithm) and `validate()`. New example 14 runs
   the September 2024 Kathmandu storm from an IMERG NetCDF file.
 - `xarray` and `netCDF4` are now dependencies (to read NetCDF rain).
+- **Flood maps by SFINCS.** `INUNDATION_METHOD: sfincs` (code 2) runs the 2D
+  flood simulation of `2d` (the same area, ground, roughness, rivers flowing in,
+  local inflow and outflow edges) with the SFINCS program (Leijnse et al. 2021;
+  van Ormondt et al. 2025), which the user installs; MRRpy writes its input
+  files, including the subgrid tables, runs it and draws the same maps, files
+  and animation from its water levels. SFINCS computes on cells
+  `SFINCS_CELL_SIZE_M` wide (by default 2 map cells) with the map's ground in
+  tables, and on a graphics card when built for one: on a 139 km² box of 10 m
+  cells it took 20 s on one graphics card (the 2D method: 234 s on 32 cores;
+  SFINCS on the same processor: 184 s), with the same flood extent against a
+  radar image and the peak water about 0.2 m lower; on 10 m cells, 95 s with
+  the levels of the 2D method.
+  `MRRpy install-sfincs` (`MRRpy.install_sfincs()`) gets the program: on Linux
+  and macOS it builds SFINCS from its GPL-3.0 source code on the user's
+  computer (its compilers, or compilers from conda-forge in a private folder,
+  no administrator rights), with `--gpu` for an NVIDIA graphics card; on
+  Windows it opens Deltares's download page (their ready-made programs come
+  under the Deltares Freeware licence, which each user accepts, so MRRpy never
+  downloads or ships them) and `--program` checks and remembers the program
+  the user downloaded. `SFINCS_PATH`, its environment variable or the `PATH`
+  also work; `validate()` says when no program is found. In the wizard, the
+  notebook form and the QGIS plugin (tab and Processing algorithm).
 
 ## 1.0.0 — 2026-11-09
 
