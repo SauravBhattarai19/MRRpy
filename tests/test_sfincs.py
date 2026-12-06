@@ -383,6 +383,10 @@ def test_a_remembered_program_is_found(tmp_path, monkeypatch):
     SI._remember(path=prog, version="v9", gpu=False, built_by="test", licence="GPL")
     assert SI.registered()["version"] == "v9"
     assert S.find_sfincs() == prog
+    monkeypatch.setattr(S, "program_info", lambda exe: {"path": exe, "gpu": None})   # no ldd
+    assert SI.status()[-1] == "  built for the processor"   # as remembered, never 'unknown'
+    SI._remember(path=prog, version="v9", gpu=None, built_by="test", licence="GPL")
+    assert not any("built for" in line for line in SI.status())
     other = _fake_program(str(tmp_path / "other"))
     monkeypatch.setenv("SFINCS_PATH", other)            # the environment variable comes first
     assert S.find_sfincs() == other

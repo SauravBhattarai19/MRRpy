@@ -374,10 +374,13 @@ def status():
         return ["SFINCS: not found. Get it with:  MRRpy install-sfincs"]
     info, reg = program_info(exe), registered()
     lines = [f"SFINCS: {exe}"]
+    gpu = info["gpu"]
     if reg and reg.get("path") == exe:
         lines.append(f"  version {reg.get('version')}, {reg.get('built_by')}; licence: "
                      f"{reg.get('licence')}")
-    device = {True: "graphics card", False: "processor"}.get(info["gpu"], "unknown")
-    lines.append(f"  built for the {device}")
+        if gpu is None:                    # no ldd (macOS, Windows): as it was built or checked
+            gpu = reg.get("gpu")
+    if gpu is not None:
+        lines.append(f"  built for the {'graphics card' if gpu else 'processor'}")
     return lines
 
