@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1 — 2026-12-06
+
+### Fixed
+- **SFINCS flood maps in steep rivers.** SFINCS's speed limit is now its own
+  default, 10 m/s, instead of 4 m/s. The lower limit held the water back where
+  rivers run fast: on the Roshi Khola (Nepal) flood of September 2024 it put
+  the water 1–2 m above the levels of the 2D method at three gauges. With
+  10 m/s they are within 0.2 m, and the flooded areas agree better (critical
+  success index 0.96 against 0.93). Slow lowland rivers are not affected.
+
 ## 1.1.0 — 2026-12-06
 
 ### Added
