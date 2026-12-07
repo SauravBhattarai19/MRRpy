@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 — 2026-12-06
 
 ### Fixed
 - **SFINCS flood maps in steep rivers.** SFINCS's speed limit is now its own

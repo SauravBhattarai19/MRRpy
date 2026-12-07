@@ -7,7 +7,7 @@ you use it in your work, please cite it:
 
 > Bhattarai, S., Pradhan, N. R., and Talchabhadel, R. (2026). *MRRpy: A modular
 > Python model for distributed rainfall–runoff, flood routing, and inundation
-> mapping* (version 1.1.0) [Computer software].
+> mapping* (version 1.1.1) [Computer software].
 > <https://github.com/SauravBhattarai19/MRRpy>
 
 ```bibtex
@@ -16,7 +16,7 @@ you use it in your work, please cite it:
   title   = {{MRRpy}: A modular {Python} model for distributed rainfall--runoff,
              flood routing, and inundation mapping},
   year    = {2026},
-  version = {1.1.0},
+  version = {1.1.1},
   url     = {https://github.com/SauravBhattarai19/MRRpy}
 }
 ```
