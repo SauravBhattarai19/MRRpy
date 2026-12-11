@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 // ─────────────────────────────────────────────────────────────────────────
-// Spatial companion to VSAEquationBuilderWidget.tsx — same OPM VSA physics
+// Spatial companion to VSAEquationBuilderWidget.tsx — same MRRpy VSA physics
 // (Pradhan & Ogden, 2010), but applied to a small synthetic 2-D grid so the
 // saturated area's GROWTH is visible as a spreading map, not just a 1-D row
 // of cells. One scalar threshold A_t(t), computed from a single divide-cell

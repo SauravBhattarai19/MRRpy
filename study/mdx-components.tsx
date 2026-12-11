@@ -1,4 +1,5 @@
 import type { MDXComponents } from 'mdx/types';
+import Link from 'next/link';
 import DEMFlowWidget    from './src/components/dem/DEMFlowWidget';
 import DEM3DWidget      from './src/components/dem/DEM3DWidget';
 import FlowAccumWidget  from './src/components/dem/FlowAccumWidget';
@@ -11,25 +12,6 @@ import WatershedConceptWidget from './src/components/watershed/WatershedConceptW
 import BFSDelineateWidget     from './src/components/watershed/BFSDelineateWidget';
 import CatchmentMapWidget     from './src/components/watershed/CatchmentMapWidget';
 import WatershedExploreWidget from './src/components/watershed/WatershedExploreWidget';
-import SaintVenantWidget      from './src/components/routing/SaintVenantWidget';
-import ManningCelerityWidget  from './src/components/routing/ManningCelerityWidget';
-import FiniteDiffBuildupWidget from './src/components/routing/FiniteDiffBuildupWidget';
-import ExplicitSchemeWidget   from './src/components/routing/ExplicitSchemeWidget';
-import SchemeCompareWidget    from './src/components/routing/SchemeCompareWidget';
-import DiffusiveWaveWidget    from './src/components/routing/DiffusiveWaveWidget';
-import KinWaveExploreWidget   from './src/components/routing/KinWaveExploreWidget';
-import KinematicFailureWidget from './src/components/routing/KinematicFailureWidget';
-import WaterSurfaceSlopeWidget from './src/components/routing/WaterSurfaceSlopeWidget';
-import DagVsChannelDiagram    from './src/components/routing/DagVsChannelDiagram';
-import DiffusiveWaveDerivationWidget from './src/components/routing/DiffusiveWaveDerivationWidget';
-import ConveyanceDepthWidget  from './src/components/routing/ConveyanceDepthWidget';
-import GlobalDtTyrannyWidget  from './src/components/routing/GlobalDtTyrannyWidget';
-import AdvectionSmearWidget   from './src/components/routing/AdvectionSmearWidget';
-import CourantBlendWidget     from './src/components/routing/CourantBlendWidget';
-import ModifiedEquationWidget from './src/components/routing/ModifiedEquationWidget';
-import GridCharacteristicWidget from './src/components/routing/GridCharacteristicWidget';
-import WaveCrossingWidget     from './src/components/routing/WaveCrossingWidget';
-import AdaptiveDtWidget       from './src/components/routing/AdaptiveDtWidget';
 import DunneHortonWidget      from './src/components/runoff/DunneHortonWidget';
 import CallOrderDiagram       from './src/components/runoff/CallOrderDiagram';
 import SatelliteChainWidget   from './src/components/runoff/SatelliteChainWidget';
@@ -52,6 +34,24 @@ import Tree3DWidget           from './src/components/tree/Tree3DWidget';
 import FlattenOrderWidget     from './src/components/tree/FlattenOrderWidget';
 import ThreeWalksWidget       from './src/components/tree/ThreeWalksWidget';
 import LevelScheduleWidget    from './src/components/tree/LevelScheduleWidget';
+import PipelineDiagram        from './src/components/overview/PipelineDiagram';
+import OneStepWidget          from './src/components/overview/OneStepWidget';
+import River3DWidget          from './src/components/route/River3DWidget';
+import BucketWidget           from './src/components/route/BucketWidget';
+import ManningWidget          from './src/components/route/ManningWidget';
+import CelerityWidget         from './src/components/route/CelerityWidget';
+import RiverLab               from './src/components/route/RiverLab';
+import CourantWidget          from './src/components/route/CourantWidget';
+import SmearWidget            from './src/components/route/SmearWidget';
+import SafetyWidget           from './src/components/route/SafetyWidget';
+import ForcesWidget           from './src/components/route/ForcesWidget';
+import BackwaterWidget        from './src/components/route/BackwaterWidget';
+import SpreadWidget           from './src/components/route/SpreadWidget';
+import MuskingumWidget        from './src/components/route/MuskingumWidget';
+import TwoTankWidget          from './src/components/route/TwoTankWidget';
+import PicardWidget           from './src/components/route/PicardWidget';
+import TreeSolveWidget        from './src/components/route/TreeSolveWidget';
+import BigStepWidget          from './src/components/route/BigStepWidget';
 
 export function useMDXComponents(components: MDXComponents): MDXComponents {
   return {
@@ -67,25 +67,6 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     BFSDelineateWidget,
     CatchmentMapWidget,
     WatershedExploreWidget,
-    SaintVenantWidget,
-    ManningCelerityWidget,
-    FiniteDiffBuildupWidget,
-    ExplicitSchemeWidget,
-    SchemeCompareWidget,
-    DiffusiveWaveWidget,
-    KinWaveExploreWidget,
-    KinematicFailureWidget,
-    WaterSurfaceSlopeWidget,
-    DagVsChannelDiagram,
-    DiffusiveWaveDerivationWidget,
-    ConveyanceDepthWidget,
-    GlobalDtTyrannyWidget,
-    AdvectionSmearWidget,
-    CourantBlendWidget,
-    ModifiedEquationWidget,
-    GridCharacteristicWidget,
-    WaveCrossingWidget,
-    AdaptiveDtWidget,
     DunneHortonWidget,
     CallOrderDiagram,
     SatelliteChainWidget,
@@ -108,6 +89,27 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     FlattenOrderWidget,
     ThreeWalksWidget,
     LevelScheduleWidget,
+    PipelineDiagram,
+    OneStepWidget,
+    River3DWidget,
+    BucketWidget,
+    ManningWidget,
+    CelerityWidget,
+    RiverLab,
+    CourantWidget,
+    SmearWidget,
+    SafetyWidget,
+    ForcesWidget,
+    BackwaterWidget,
+    SpreadWidget,
+    MuskingumWidget,
+    TwoTankWidget,
+    PicardWidget,
+    TreeSolveWidget,
+    BigStepWidget,
+    // internal links go through next/link so they keep the GitHub Pages base path
+    a: ({ href = '', children, ...props }) =>
+      href.startsWith('/') ? <Link href={href} {...props}>{children}</Link> : <a href={href} {...props}>{children}</a>,
     ...components,
   };
 }

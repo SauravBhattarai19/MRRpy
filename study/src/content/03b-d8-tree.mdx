@@ -60,15 +60,15 @@ All three channel schemes use the same `ds_idx`, but they need it for different 
 
 | Scheme | One step walks the tree… | Order inside a step | Why |
 |---|---|---|---|
-| Kinematic, diffusive (Ch 4–5) | all cells at once, then `scatter_add` to `ds_idx` | does **not** matter | a sum is the same in any order; confluences need atomic adds on a GPU |
-| Muskingum–Cunge (Ch 4) | one cell at a time, `I2[ds] += O2[i]` | upstream first, **required** | a cell's new outflow needs its new inflow from this same step |
-| Semi-implicit (Ch 6) | fold every cell into its parent, then back-substitute | upstream first, **required** | `ds_idx[i] > i` is an elimination order with no fill-in |
+| Kinematic (Ch 4) | all cells at once, then `scatter_add` to `ds_idx` | does **not** matter | a sum is the same in any order; confluences need atomic adds on a GPU |
+| Muskingum–Cunge (Ch 5 §5.4) | one cell at a time, `I2[ds] += O2[i]` | upstream first, **required** | a cell's new outflow needs its new inflow from this same step |
+| Semi-implicit diffusion wave (Ch 6) | fold every cell into its parent, then back-substitute | upstream first, **required** | `ds_idx[i] > i` is an elimination order with no fill-in |
 
 ---
 
 ## 3b.6 — The Matrix of a Tree
 
-One implicit step couples each cell's new water level only to its own downstream cell, through a conductance $K_{i,d(i)}$ (Ch 6 §6.2):
+One implicit step couples each cell's new water level only to its own downstream cell, through a conductance $K_{i,d(i)}$ (Ch 6 §6.2–6.3):
 
 $$
 M_{ii} = \frac{A_i}{\Delta t} + \sum_{\text{faces of } i} K, \qquad M_{i,d(i)} = M_{d(i),i} = -K_{i,d(i)}, \qquad \text{all other } M_{ij} = 0 .
@@ -105,7 +105,7 @@ $$
 
 **Ties.** NumPy's `argsort` does not promise an order among cells with *equal* accumulation. This never matters, because a cell and its downstream cell can never have equal accumulation.
 
-**Mass conservation.** `scatter_add` moves volumes `Q_out·dt`, not rates, so what leaves one cell arrives downstream exactly, even when $\Delta t$ changes between steps (Ch 4 §4.5).
+**Mass conservation.** `scatter_add` moves volumes `Q_out·dt`, not rates, so what leaves one cell arrives downstream exactly, even when $\Delta t$ changes between steps (Ch 4 §4.1, §4.7).
 
 **Complexity.**
 
@@ -149,4 +149,4 @@ The browser code behind these widgets (`study/src/lib/tree/tree.ts`) is a line-b
 | Tree solve | fold leaves into parents, back-substitute | $O(n)$, zero fill-in; needs D8 (not MFD) |
 | Levels | 1 + highest child level | parallel rounds = longest flow path + 1 |
 
-**Chapter 4 →** Kinematic-wave routing: what each cell actually computes when it is visited.
+**Chapter 4 →** The kinematic wave: what each cell actually computes when it is visited.

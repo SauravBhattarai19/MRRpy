@@ -2,7 +2,7 @@ import ChapterContent from '../../../content/03b-d8-tree.mdx';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Interlude — The D8 Tree | OPM Hydrology',
+  title: 'Interlude — The D8 Tree | MRRpy: Learn Hydrology and Hydrodynamics',
 };
 
 export default function Chapter03b() {
@@ -27,7 +27,7 @@ export default function Chapter03b() {
           href="/chapter/04-kinematic-wave"
           className="flex items-center gap-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-5 py-3 text-sm font-semibold transition-colors"
         >
-          Chapter 4 — Kinematic-Wave Routing →
+          Chapter 4 — The Kinematic Wave →
         </Link>
       </div>
     </article>

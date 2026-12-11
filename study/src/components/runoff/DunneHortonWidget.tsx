@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 
 // ─────────────────────────────────────────────────────────────────────────
-// Two mechanisms, ported conceptually from the OPM VSA + Green-Ampt model:
+// Two mechanisms, ported conceptually from MRRpy's VSA + Green-Ampt runoff:
 //
 //   Dunne (saturation-excess):
 //     a cell is either IN the variable source area or not — binary switch.
@@ -558,8 +558,8 @@ export default function DunneHortonWidget() {
 
         {/* Synthesis */}
         <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-700">
-          <span className="font-semibold text-slate-900">OPM runs both at once: </span>
-          OPM runs both mechanisms simultaneously and adds their contributions — Chapter 3 §3.3
+          <span className="font-semibold text-slate-900">MRRpy runs both at once: </span>
+          in every cell it keeps the larger of the two, so no drop is counted twice — Chapter 3 §3.3
           builds the Dunne side into the real Variable Source Area equations, and §3.4 builds the
           Horton side into Green-Ampt infiltration.
         </div>

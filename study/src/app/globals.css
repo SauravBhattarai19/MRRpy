@@ -24,3 +24,13 @@
 /* typography adds literal backticks around inline code; hide them */
 .chapter-body code::before,
 .chapter-body code::after { content: none; }
+
+/* "For graduate students" boxes: closed by default, clearly clickable */
+.chapter-body details {
+  @apply my-8 rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-sm;
+}
+.chapter-body details[open] { @apply pb-5; }
+.chapter-body summary {
+  @apply cursor-pointer font-semibold text-sky-800 marker:text-sky-600;
+}
+.chapter-body summary:focus-visible { @apply outline outline-2 outline-sky-500 rounded; }

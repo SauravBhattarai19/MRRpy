@@ -2,7 +2,7 @@ import ChapterContent from '../../../content/01-dem-and-flow-direction.mdx';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Ch.1 — Digital Elevation Models & Flow Direction | OPM Hydrology',
+  title: 'Ch.1 — Digital Elevation Models & Flow Direction | MRRpy: Learn Hydrology and Hydrodynamics',
 };
 
 export default function Chapter01() {
@@ -19,7 +19,12 @@ export default function Chapter01() {
 
       {/* Chapter navigation */}
       <div className="not-prose mt-16 pt-8 border-t border-slate-200 flex justify-between">
-        <div /> {/* no previous chapter */}
+        <Link
+          href="/chapter/00-overview"
+          className="flex items-center gap-2 rounded-xl border border-slate-200 hover:border-sky-300 text-slate-600 hover:text-sky-600 px-5 py-3 text-sm font-semibold transition-colors"
+        >
+          ← Start here: how MRRpy works
+        </Link>
         <Link
           href="/chapter/02-watershed-delineation"
           className="flex items-center gap-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-5 py-3 text-sm font-semibold transition-colors"

@@ -2,7 +2,7 @@ import ChapterContent from '../../../content/04-kinematic-wave.mdx';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Ch.4 — Kinematic-Wave Routing | OPM Hydrology',
+  title: 'Ch.4 — The Kinematic Wave | MRRpy: Learn Hydrology and Hydrodynamics',
 };
 
 export default function Chapter04() {
@@ -27,7 +27,7 @@ export default function Chapter04() {
           href="/chapter/05-diffusive-wave"
           className="flex items-center gap-2 rounded-xl border border-slate-200 hover:border-sky-300 text-slate-600 hover:text-sky-600 px-5 py-3 text-sm font-semibold transition-colors"
         >
-          Chapter 5 — Diffusive-Wave Routing →
+          Chapter 5 — The Diffusion Wave →
         </Link>
       </div>
     </article>

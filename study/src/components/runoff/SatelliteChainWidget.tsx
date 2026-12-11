@@ -8,7 +8,7 @@ import React, { useMemo, useState } from 'react';
 //
 //   ET fraction = clamp(1.33 * NDVI - 0.049, 0, 1)
 //   theta       = ET_fraction * (FC - WP) + WP,   clamped to [WP, FC]
-//   deficit     = (porosity - theta) * Z_r         <-  this IS OPM's SD_max
+//   deficit     = (porosity - theta) * Z_r         <-  this IS MRRpy's SD_max
 //
 // Illustrative defaults (clean round numbers chosen for teaching, NOT a real
 // basin measurement): NDVI=0.60, FC=0.35, WP=0.15, porosity=0.45, Z_r=1.0 m
@@ -133,7 +133,7 @@ export default function SatelliteChainWidget() {
           From Satellite Greenness to SD_max: The SERVES Chain
         </h3>
         <p className="text-emerald-200 text-sm mt-0.5">
-          serves_gee.py — turning a satellite NDVI pixel into OPM&apos;s antecedent soil-moisture
+          serves_gee.py — turning a satellite NDVI pixel into MRRpy&apos;s antecedent soil-moisture
           deficit, with no calibration knob
         </p>
       </div>
@@ -143,7 +143,7 @@ export default function SatelliteChainWidget() {
           <span className="font-semibold">Why satellites instead of a calibrated parameter: </span>
           Most rainfall-runoff models ask the user to guess or calibrate an antecedent-wetness
           parameter — a knob tuned to past storms that may not transfer to the next storm or the
-          next basin. OPM instead reads the <em>actual</em> vegetation greenness, soil type, and
+          next basin. MRRpy instead reads the <em>actual</em> vegetation greenness, soil type, and
           land cover for the specific date and place from satellite imagery (Landsat by default),
           the same way you would check a weather map before a hike.
         </div>

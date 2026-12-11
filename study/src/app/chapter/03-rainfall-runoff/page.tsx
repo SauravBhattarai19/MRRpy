@@ -2,7 +2,7 @@ import ChapterContent from '../../../content/03-rainfall-runoff.mdx';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Ch.3 — Rainfall-Runoff Generation | OPM Hydrology',
+  title: 'Ch.3 — Rainfall-Runoff Generation | MRRpy: Learn Hydrology and Hydrodynamics',
 };
 
 export default function Chapter03() {

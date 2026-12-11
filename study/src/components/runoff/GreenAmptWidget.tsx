@@ -88,7 +88,7 @@ const DEFAULT_DT_S = 60;
 const N_STEPS = 150;
 
 // ─────────────────────────────────────────────────────────────────────────
-// Slider sub-component (matches ManningCelerityWidget conventions)
+// Slider sub-component (matches the flood/ui Slider conventions)
 // ─────────────────────────────────────────────────────────────────────────
 interface SliderProps {
   label: string;
@@ -335,8 +335,8 @@ export default function GreenAmptWidget() {
             <p>
               This widget&apos;s <strong>K_v</strong> is the <strong>vertical</strong>{' '}
               surface-infiltration rate (typically 1&ndash;50 mm/hr) — the soil&apos;s ability to
-              absorb rain straight down. OPM also has a completely separate{' '}
-              <strong>lateral</strong> sandbox-drainage transmissivity, <code>OPM_K_SAT</code>,{' '}
+              absorb rain straight down. MRRpy also has a completely separate{' '}
+              <strong>lateral</strong> sandbox-drainage transmissivity, <code>VSA_K_SAT</code>,{' '}
               44 m/day ≈ 1830 mm/hr — about <strong>1000× larger</strong>.
             </p>
             <p className="mt-1.5">

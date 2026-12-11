@@ -3,11 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 // ─────────────────────────────────────────────────────────────────────────
-// Per-polygon VSA — OPM_PER_POLYGON = True (the default in config.py).
+// Per-polygon VSA — VSA_PER_POLYGON = True (the MRRpy default).
 //
 // A single shared VSA "sandbox" (see VSAEquationBuilderWidget.tsx) assumes
 // the whole basin wets up together. Real catchments are partitioned into
-// rainfall zones (Thiessen/IDW polygons around each gauge), and OPM gives
+// rainfall zones (Thiessen/IDW polygons around each gauge), and MRRpy gives
 // EACH zone its own independent sandbox: its own divide cell, its own
 // water-table state z, its own SD_max(t), its own threshold A_t(t) — all
 // driven by that zone's own local rainfall. This widget runs the exact
@@ -387,7 +387,7 @@ export default function PerPolygonVSAWidget() {
           One Sandbox Per Rainfall Zone
         </h3>
         <p className="text-sky-200 text-sm mt-0.5">
-          OPM_PER_POLYGON = True (the default) — each tributary gets its own independent VSA
+          VSA_PER_POLYGON = True (the default) — each tributary gets its own independent VSA
           sandbox, driven by its own gauge
         </p>
       </div>
@@ -399,7 +399,7 @@ export default function PerPolygonVSAWidget() {
           <em>whole</em> basin wets up together — one <span className="font-mono">z</span>, one{' '}
           <span className="font-mono">SD_max(t)</span>, one <span className="font-mono">A_t(t)</span>{' '}
           for the entire catchment. Real catchments are split into rainfall zones (Thiessen/IDW
-          polygons around each gauge), and OPM runs the <strong>exact same equations</strong> —
+          polygons around each gauge), and MRRpy runs the <strong>exact same equations</strong> —
           Eq.10, Eq.4, Eq.12, Eq.5, Eq.9 — independently inside each zone. Below, all three zones
           share identical soil and slope parameters; only their rain rate differs. Adjust each
           slider independently, then press Step or Play to watch all three sandboxes evolve on

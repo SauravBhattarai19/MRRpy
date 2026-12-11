@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 
 // ─────────────────────────────────────────────────────────────────────────
-// OPM's Variable Source Area (VSA) scheme — Pradhan & Ogden (2010), ported
+// MRRpy's Variable Source Area (VSA) scheme — Pradhan & Ogden (2010), ported
 // verbatim from vsa_opm.py's equation numbering (comments there read
 // "Eq 10", "Eq 4", "Eq 12", "Eq 5", "Eq 9" in exactly this order):
 //
@@ -77,7 +77,7 @@ function computeAtDynamic(ha: number, a1: number, sdMax: number, aOutlet: number
 
 // ─────────────────────────────────────────────────────────────────────────
 // Small presentational helpers (conventions matched to
-// routing/FiniteDiffBuildupWidget.tsx and routing/ManningCelerityWidget.tsx)
+// route/kit.tsx and route/ManningWidget.tsx)
 // ─────────────────────────────────────────────────────────────────────────
 
 function Badge({ n }: { n: number }) {
@@ -214,8 +214,8 @@ export default function VSAEquationBuilderWidget() {
           Building the VSA Equations, One at a Time
         </h3>
         <p className="text-sky-200 text-sm mt-0.5">
-          OPM&apos;s one-parameter saturation scheme — five numbered equations (Pradhan &amp;
-          Ogden, 2010), revealed in the order OPM&apos;s code computes them
+          MRRpy&apos;s one-parameter saturation scheme — five numbered equations (Pradhan &amp;
+          Ogden, 2010), revealed in the order MRRpy&apos;s code computes them
         </p>
       </div>
 
@@ -321,7 +321,7 @@ export default function VSAEquationBuilderWidget() {
           <div>
             <StepHeader n={1} eq="Eq. 10" title="The Initial Threshold Area" />
             <p className="text-sm text-slate-700 mb-3">
-              Before the storm starts, OPM calibrates a single number — the threshold upslope
+              Before the storm starts, MRRpy calibrates a single number — the threshold upslope
               area <span className="font-mono">A_t⁽⁰⁾</span> — from one pre-storm measurement:
               the recent baseflow peak <span className="font-mono">Q_max</span>. Any cell whose
               upslope area already exceeds this threshold is treated as saturated before a drop
@@ -362,7 +362,7 @@ export default function VSAEquationBuilderWidget() {
           <div>
             <StepHeader n={2} eq="Eq. 4" title="The Constant H_a" />
             <p className="text-sm text-slate-700 mb-3">
-              Next, OPM computes a scaling constant <span className="font-mono">H_a</span> from
+              Next, MRRpy computes a scaling constant <span className="font-mono">H_a</span> from
               the initial state. This number is computed <strong>once</strong>, at the start of
               the storm, and never changes again — it calibrates how strongly the threshold area
               will respond as the soil wets up.
@@ -474,7 +474,7 @@ export default function VSAEquationBuilderWidget() {
             <p className="text-sm text-slate-700 mb-3">
               Using the constant <span className="font-mono">H_a</span> from Step 2 and
               whatever <span className="font-mono">SD_max(t)</span> the sandbox just produced in
-              Step 3, OPM recomputes the threshold area <strong>every timestep</strong>.
+              Step 3, MRRpy recomputes the threshold area <strong>every timestep</strong>.
             </p>
             <div className="bg-white border border-slate-200 rounded-lg p-3 font-mono text-sm text-center overflow-x-auto mb-3">
               A_t(t) = H_a·A₁ / (H_a − ln(SD_min/SD_max(t))) &nbsp;,&nbsp; clipped to [A₁,

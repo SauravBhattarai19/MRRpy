@@ -2,6 +2,14 @@ import Link from 'next/link';
 
 const CHAPTERS = [
   {
+    num: '0',
+    slug: '00-overview',
+    title: 'Start Here: How MRRpy Works',
+    desc: 'The whole model on one page: from a map of the ground to a flood at the outlet, and the six things MRRpy does in every time step.',
+    tags: ['overview', 'one time step', 'rain to river'],
+    status: 'ready',
+  },
+  {
     num: 1,
     slug: '01-dem-flow-direction',
     title: 'Digital Elevation Models & Flow Direction',
@@ -36,25 +44,25 @@ const CHAPTERS = [
   {
     num: 4,
     slug: '04-kinematic-wave',
-    title: 'Kinematic-Wave Routing',
-    desc: 'The shallow-water equations simplified: route floods through a river network.',
-    tags: ['routing', 'kinematic wave', 'Saint-Venant'],
+    title: 'The Kinematic Wave',
+    desc: 'Every cell is a bucket and Manning decides how much leaves. Wave speed, the Courant number, and why the grid smears a flood, all run on MRRpy\'s own router.',
+    tags: ['routing', 'kinematic wave', 'Manning', 'Courant number'],
     status: 'ready',
   },
   {
     num: 5,
     slug: '05-diffusive-wave',
-    title: 'Diffusive-Wave Routing',
-    desc: 'Where kinematic wave fails, the GSSHA-style conveyance depth in OPM’s real code, and what one global timestep costs on flat terrain.',
-    tags: ['diffusive wave', 'backwater', 'GSSHA'],
+    title: 'The Diffusion Wave',
+    desc: 'Water that feels what lies downstream: backwater, floods that spread on flat ground, and Muskingum–Cunge, the cheap way to spread, with its limit on flat rivers.',
+    tags: ['diffusion wave', 'backwater', 'Muskingum–Cunge'],
     status: 'ready',
   },
   {
     num: 6,
     slug: '06-semi-implicit-routing',
-    title: 'Semi-Implicit Diffusive-Wave Routing',
-    desc: 'Correcting Chapter 5: a D8 network is a tree, not a general graph, so an exact O(n) implicit solve exists after all — built, verified, and tested on a real Himalayan flood, stable and unstable results both shown.',
-    tags: ['implicit', 'HEC-RAS', 'tree solve', 'real watershed'],
+    title: 'Solving the Diffusion Wave',
+    desc: 'Look ahead, not back: implicit steps, conductances and Picard iteration, and the two sweeps that solve a whole D8 tree at once, so a step can last minutes instead of seconds.',
+    tags: ['implicit', 'Picard', 'tree solve', 'step length'],
     status: 'ready',
   },
   {
@@ -73,16 +81,20 @@ export default function HomePage() {
       {/* Hero */}
       <div className="mb-14">
         <div className="inline-block bg-sky-100 text-sky-700 text-xs font-semibold uppercase tracking-widest px-3 py-1 rounded-full mb-4">
-          Open Hydrology Course
+          MRRpy
         </div>
         <h1 className="text-5xl font-extrabold tracking-tight text-slate-900 leading-tight mb-4">
-          From Mountains<br />to Streamflow
+          Learn Hydrology<br />and Hydrodynamics
         </h1>
         <p className="text-xl text-slate-500 max-w-2xl leading-relaxed">
-          An interactive, open-source textbook covering watershed hydrology and
-          physics-based rainfall–runoff modelling — with browser-native simulations,
-          no installation required.
+          How rain becomes a flood, one step at a time. Every picture in this course
+          runs the equations of MRRpy, the open-source rainfall–runoff and routing model,
+          in your browser. Nothing to install.
         </p>
+        <Link href="/chapter/00-overview"
+          className="inline-flex mt-6 items-center gap-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-5 py-3 text-sm font-semibold transition-colors">
+          Start here: the whole model on one page →
+        </Link>
       </div>
 
       {/* Chapter cards */}

@@ -1,5 +1,5 @@
 {
-  "name": "opm-hydrology-course",
+  "name": "mrrpy-learn-hydrology",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -8,7 +8,8 @@
     "start": "next start",
     "export": "next build && next export",
     "check-flood": "node scripts/check_flood_lib.ts",
-    "check-tree": "node scripts/check_tree_lib.ts"
+    "check-tree": "node scripts/check_tree_lib.ts",
+    "check-route": "node scripts/check_route_lib.ts"
   },
   "dependencies": {
     "@mdx-js/loader": "^3.0.1",

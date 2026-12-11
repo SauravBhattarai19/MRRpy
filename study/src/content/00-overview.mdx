@@ -1,0 +1,55 @@
+# Start Here — How MRRpy Works
+
+MRRpy turns rain into river flow. It prepares the ground once, then repeats six small steps, many thousands of times, until the storm has passed.
+
+<PipelineDiagram />
+
+---
+
+## One Time Step, in Small
+
+Everything in Chapters 3 to 6 is a more careful version of one of these six stages.
+
+<OneStepWidget />
+
+---
+
+## The Six Rules
+
+| | Stage | Rule | In MRRpy | Chapter |
+|---|---|---|---|---|
+| a | Rain | rain rate $P$ on every cell | rain gauges, satellite or forecast rain, or one number | [3](/chapter/03-rainfall-runoff) |
+| b | Runoff | $q = P\,[\text{Imp} + (1-\text{Imp})\max(\text{saturated},\ \text{too fast to soak in})]$ | `RUNOFF_SOURCE`; `"none"` (the default) sends all rain to the river | [3](/chapter/03-rainfall-runoff) |
+| c | Outflow | $Q = \tfrac1n A R^{2/3} S^{1/2}$, never more than the cell holds | `ROUTING_SCHEME`: which slope $S$, and how far ahead to look | [4](/chapter/04-kinematic-wave), [5](/chapter/05-diffusive-wave), [6](/chapter/06-semi-implicit-routing) |
+| d | Move | $Q\,\Delta t$ goes to the cell the arrow points to | the D8 tree, cells sorted upstream first | [Interlude](/chapter/03b-d8-tree) |
+| e | Keep | $V \leftarrow V + (Q_\text{in} + q - Q_\text{out})\,\Delta t$ | a mass balance in every run log | [4](/chapter/04-kinematic-wave) |
+| f | Record | outlet $Q$ at every output time | `hydrograph.csv` | [4](/chapter/04-kinematic-wave) |
+
+The step length $\Delta t$ is set by the fastest wave (Chapter 4), or, for the semi-implicit scheme, by how accurate you want it (Chapter 6).
+
+---
+
+## Three Routing Schemes, One Question
+
+All three answer step c, *how much leaves each cell?*, in a different way.
+
+| `ROUTING_SCHEME` | Outflow from | Feels downstream? | Chapter |
+|---|---|---|---|
+| `"kinematic"` (default) | its own depth and the bed slope | no | [4](/chapter/04-kinematic-wave) |
+| `"muskingum"` | a blend of three flows it already knows | no, but floods spread | [5](/chapter/05-diffusive-wave) |
+| `"diffusive_implicit"` | the slope of the water surface, solved for all cells together | yes: backwater | [5](/chapter/05-diffusive-wave), [6](/chapter/06-semi-implicit-routing) |
+
+---
+
+## Try It on Your Computer
+
+```bash
+pip install MRRpy
+MRRpy wizard -o run.yaml     # answer questions; writes a settings file for your basin
+MRRpy validate -c run.yaml   # checks the settings before a long run
+MRRpy run -c run.yaml        # runs it; hydrograph.csv lands in the output folder
+```
+
+Every widget in this course runs MRRpy's own equations in the browser. The routing widgets use a line-by-line copy of MRRpy's router that is checked against the package to within $10^{-9}$.
+
+**Chapter 1 →** Where it all starts: a map of the ground, and which way water flows on it.

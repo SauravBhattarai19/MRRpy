@@ -120,7 +120,7 @@ children of ${cellName(m.order[cp])} (position ${cp}) = child_idx[${csr.childOff
         <p className="text-[12.5px] text-slate-600 mt-2">
           The number of rounds is set by the longest flow path, not by the number of cells. Leaves are plentiful,
           but the levels near the outlet hold only a few cells (often just the main stem), so the last rounds have one cell each.
-          MRRpy&apos;s sweep is sequential today (Ch 6 §6.8). Level scheduling is the natural next step, and this is its limit.
+          MRRpy&apos;s sweep is sequential today (Ch 6 §6.3). Level scheduling is the natural next step, and this is its limit.
         </p>
       </div>
 

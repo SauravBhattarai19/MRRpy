@@ -2,7 +2,7 @@ import ChapterContent from '../../../content/05-diffusive-wave.mdx';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Ch.5 — Diffusive-Wave Routing | OPM Hydrology',
+  title: 'Ch.5 — The Diffusion Wave | MRRpy: Learn Hydrology and Hydrodynamics',
 };
 
 export default function Chapter05() {
@@ -21,13 +21,13 @@ export default function Chapter05() {
           href="/chapter/04-kinematic-wave"
           className="flex items-center gap-2 rounded-xl border border-slate-200 hover:border-sky-300 text-slate-600 hover:text-sky-600 px-5 py-3 text-sm font-semibold transition-colors"
         >
-          ← Chapter 4 — Kinematic-Wave Routing
+          ← Chapter 4 — The Kinematic Wave
         </Link>
         <Link
           href="/chapter/06-semi-implicit-routing"
           className="flex items-center gap-2 rounded-xl border border-slate-200 hover:border-sky-300 text-slate-600 hover:text-sky-600 px-5 py-3 text-sm font-semibold transition-colors"
         >
-          Chapter 6 — Semi-Implicit Diffusive-Wave Routing →
+          Chapter 6 — Solving the Diffusion Wave →
         </Link>
       </div>
     </article>

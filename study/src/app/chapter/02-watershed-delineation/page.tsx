@@ -2,7 +2,7 @@ import ChapterContent from '../../../content/02-watershed-delineation.mdx';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Ch.2 — Watershed Delineation | OPM Hydrology',
+  title: 'Ch.2 — Watershed Delineation | MRRpy: Learn Hydrology and Hydrodynamics',
 };
 
 export default function Chapter02() {

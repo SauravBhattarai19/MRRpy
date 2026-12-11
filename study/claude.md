@@ -1,4 +1,4 @@
-# PROJECT REQUIREMENTS — OPM Interactive Hydrology Course
+# PROJECT REQUIREMENTS — MRRpy: Learn Hydrology and Hydrodynamics
 
 Derived from user prompts. Follow these rules exactly when generating new modules.
 
@@ -172,13 +172,14 @@ study/
 
 | # | Title | Status |
 |---|-------|--------|
+| 0 | Start Here: How MRRpy Works (pipeline + one time step in small) | ✅ Done |
 | 1 | Digital Elevation Models & Flow Direction | ✅ Done |
 | 2 | Watershed Delineation | ✅ Done |
 | 3 | Rainfall–Runoff (VSA + Green-Ampt) | ✅ Done |
 | 3b | Interlude: The D8 Tree (grid → tree → `ds_idx` → three walks) | ✅ Done |
-| 4 | Kinematic-Wave Routing | ✅ Done |
-| 5 | Diffusive-Wave Routing | ✅ Done |
-| 6 | Semi-Implicit Diffusive-Wave Routing | ✅ Done |
+| 4 | The Kinematic Wave (bucket, Manning, wave speed, Courant, grid smear, safety) | ✅ Done (rewritten Dec 2026) |
+| 5 | The Diffusion Wave (forces, backwater, spreading, Muskingum–Cunge) | ✅ Done (rewritten Dec 2026) |
+| 6 | Solving the Diffusion Wave (implicit, Picard, tree solve, step length) | ✅ Done (rewritten Dec 2026) |
 | 7 | HAND: Flood Maps from a Rating Curve | ✅ Done |
 | 8 | The 2D Flood Model (local-inertial, live sandbox) | Planned |
 | 9 | From a Basin Run to a Town Flood Map, and How Good It Is | Planned |
@@ -212,3 +213,27 @@ study/
   (Node ≥ 23) must print only PASS after any change to the port or the presets.
 - Widgets live in `src/components/tree/` and share `shared.tsx` (grid view, tree view,
   node shapes: circle = leaf/chain, diamond = confluence, square = root).
+
+---
+
+## ROUTING CHAPTERS (4–6): SAME NUMBERS AS THE PACKAGE
+
+- Name: the course is **MRRpy: Learn Hydrology and Hydrodynamics**. Never call the
+  model "OPM" (the Pradhan & Ogden VSA-OPM science may be cited by author–year).
+- `src/lib/routing/route.ts` is a line-by-line port of `router.run_time_loop` for
+  `kinematic`, `muskingum` and `diffusive_implicit` (Manning, normal depth, Cunge
+  coefficients, `_mc_sweep`, `_conveyance`, `_assemble_parallel`, `_sweep_solve`,
+  adaptive Δt, flux cap, volume ledger). Same rules as `src/lib/flood/`. Never port
+  or show `dynamic` (under development) or the deprecated explicit `diffusive`.
+- `scripts/export_ch4.py` (mrrpy env) runs MRRpy on three 40-cell rivers (steady,
+  mountain, lake) and writes `src/data/ch4/rivers.json` (small, imported directly) and
+  `scripts/fixtures/ch4_expected.json`; `npm run check-route` must print only PASS.
+- Widgets live in `src/components/route/` and share `kit.tsx` (colour palette `COL`,
+  `EqCard`: the rule in symbols, then again with the numbers on screen, coloured like
+  the picture; `Chart`, `Btn`, `useTicker`) and `river.ts` (the rivers, scheme colours,
+  memoised runs). One idea per section, ≤ 3 sentences before a widget, grad material in
+  a closed `<details>` box.
+- Never write a no-substitution template literal containing `\\t…` (e.g. `` `\\tfrac` ``)
+  in a widget: the server build turns it into a TAB. Use a normal string.
+- The overview (`content/00-overview.mdx`, `components/overview/`) must stay in step with
+  the six stages of `run_time_loop`: rain, runoff, outflow, move, keep, record.

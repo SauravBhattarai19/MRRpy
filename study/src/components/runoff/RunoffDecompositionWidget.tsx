@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 
 // ─────────────────────────────────────────────────────────────────────────
-// OPM's unified per-cell effective runoff, ported conceptually from
+// MRRpy's unified per-cell effective runoff, ported conceptually from
 // runoff_input.py's RunoffEngine._opm_effective_runoff:
 //
 //   pervious_frac = 1.0          if cell is in the VSA (saturation-excess)

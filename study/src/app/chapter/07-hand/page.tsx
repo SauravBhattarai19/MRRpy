@@ -2,7 +2,7 @@ import ChapterContent from '../../../content/07-hand.mdx';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Ch.7 — HAND: Flood Maps from a Rating Curve | OPM Hydrology',
+  title: 'Ch.7 — HAND: Flood Maps from a Rating Curve | MRRpy: Learn Hydrology and Hydrodynamics',
 };
 
 export default function Chapter07() {
@@ -21,7 +21,7 @@ export default function Chapter07() {
           href="/chapter/06-semi-implicit-routing"
           className="flex items-center gap-2 rounded-xl border border-slate-200 hover:border-sky-300 text-slate-600 hover:text-sky-600 px-5 py-3 text-sm font-semibold transition-colors"
         >
-          ← Chapter 6 — Semi-Implicit Routing
+          ← Chapter 6 — Solving the Diffusion Wave
         </Link>
         <div />
       </div>
