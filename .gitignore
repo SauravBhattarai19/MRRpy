@@ -30,6 +30,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+# ...but not the course's TypeScript ports of MRRpy
+!study/src/lib/
 lib64/
 parts/
 sdist/

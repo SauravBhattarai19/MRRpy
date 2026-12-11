@@ -34,3 +34,13 @@
   @apply cursor-pointer font-semibold text-sky-800 marker:text-sky-600;
 }
 .chapter-body summary:focus-visible { @apply outline outline-2 outline-sky-500 rounded; }
+
+/* "In MRRpy" cards: outside the typography plugin, so style their text here */
+.chapter-body .mrrpy-card h3 { @apply m-0 text-base; }
+.chapter-body .mrrpy-card code:not(pre code) { font-size: inherit; @apply px-1 py-0; }
+.mrrpy-card-body { @apply text-[13.5px] leading-relaxed text-slate-700; }
+.mrrpy-card-body p { @apply my-2; }
+.mrrpy-card-body pre {
+  @apply my-2 overflow-x-auto rounded-lg bg-slate-800 px-4 py-3 text-[12.5px] leading-relaxed text-slate-100;
+}
+.mrrpy-card-body pre code { @apply bg-transparent p-0 text-inherit; }

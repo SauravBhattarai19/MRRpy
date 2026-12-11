@@ -1,0 +1,2054 @@
+{
+"version": "1.1.1",
+"settings": {
+"DEM_PATH": {
+"label": "Elevation model (DEM) file",
+"unit": "",
+"help": "A GeoTIFF of ground elevation covering your basin, in any projection. Leave it empty to download a DEM from Google Earth Engine instead.",
+"kind": "file",
+"level": "basic",
+"default": "",
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#DEM_PATH"
+},
+"DEM_BOUNDS_WGS84": {
+"label": "Area to download",
+"unit": "west, south, east, north",
+"help": "Only used when no DEM file is given: the box to download, in longitude/latitude degrees, e.g. 85.1, 27.5, 85.6, 27.9. Make it a little larger than the basin.",
+"kind": "bbox",
+"level": "basic",
+"default": null,
+"when": "DEM_PATH is empty",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#DEM_BOUNDS_WGS84"
+},
+"DEM_SOURCE": {
+"label": "DEM dataset to download",
+"unit": "",
+"help": "Which global elevation dataset to download. 'MRRpy list-dems' compares coverage and resolution.",
+"kind": "choice",
+"level": "basic",
+"default": "nasadem",
+"when": "DEM_PATH is empty",
+"choices": [
+[
+"nasadem",
+"nasadem — NASADEM (void-filled SRTM), 30 m"
+],
+[
+"srtm",
+"srtm — SRTM GL1 v3, 30 m"
+],
+[
+"merit",
+"merit — MERIT DEM (hydrologically conditioned), 92 m"
+],
+[
+"alos",
+"alos — ALOS World 3D (AW3D30) v4.1, 30 m"
+],
+[
+"copernicus_glo30",
+"copernicus_glo30 — Copernicus DEM GLO-30 (2024-1), 30 m"
+],
+[
+"fabdem",
+"fabdem — FABDEM v1.2 (Forest And Buildings removed Copernicus DEM), 30 m"
+],
+[
+"usgs_3dep_1m",
+"usgs_3dep_1m — USGS 3DEP 1m (lidar), 1 m"
+],
+[
+"gmted2010",
+"gmted2010 — GMTED2010 (coarse global fallback), 232 m"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#DEM_SOURCE"
+},
+"DEM_SCALE_M": {
+"label": "Download resolution",
+"unit": "m",
+"help": "Average the downloaded DEM to this pixel size (e.g. 90 for faster runs). Empty keeps the dataset's native resolution.",
+"kind": "float",
+"level": "advanced",
+"default": null,
+"when": "DEM_PATH is empty",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#DEM_SCALE_M"
+},
+"MODEL_AREA": {
+"label": "Area to model",
+"unit": "",
+"help": "Either the watershed that drains to one outlet point, or every cell of the DEM with no outlet. Use the whole DEM to see how water moves over a whole area, such as a city or a valley with several rivers. Water then leaves wherever it flows off the edge of the DEM, so the DEM should cover the uphill land that drains into your area.",
+"kind": "choice",
+"level": "basic",
+"default": "watershed",
+"when": null,
+"choices": [
+[
+"watershed",
+"watershed — everything upstream of an outlet point"
+],
+[
+"whole_dem",
+"whole_dem — every cell of the DEM, no outlet needed"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#MODEL_AREA"
+},
+"OUTPUT_POINT": {
+"label": "Basin outlet",
+"unit": "latitude, longitude",
+"help": "The river point your basin drains to. MRRpy delineates everything upstream of it and reports the flow there. Latitude first, e.g. 27.6322, 85.2933.",
+"kind": "latlon",
+"level": "basic",
+"default": [
+27.632222,
+85.293333
+],
+"when": "MODEL_AREA is 'watershed'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#OUTPUT_POINT"
+},
+"TARGET_CRS_EPSG": {
+"label": "Map projection for the model grid",
+"unit": "",
+"help": "A projected coordinate system in metres, as an EPSG code. On 'auto' MRRpy uses the UTM zone of your outlet, which is a safe choice almost everywhere; set a code only if you need a particular national grid.",
+"kind": "crs",
+"level": "basic",
+"default": "auto",
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/coordinate-system/#TARGET_CRS_EPSG"
+},
+"OUTPUT_DIR": {
+"label": "Results folder",
+"unit": "",
+"help": "Where every output is written. It is created if it does not exist.",
+"kind": "folder",
+"level": "basic",
+"default": "output/",
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#OUTPUT_DIR"
+},
+"GEE_PROJECT": {
+"label": "Google Earth Engine project",
+"unit": "",
+"help": "Only needed for options that download data from Earth Engine (DEM download, IMERG rain, global curve numbers, soil and land-cover maps). Leave it empty to work offline. The GEE_PROJECT environment variable works too.",
+"kind": "text",
+"level": "basic",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/earth-engine/#GEE_PROJECT"
+},
+"DELINEATION_ENGINE": {
+"label": "Flow-direction engine",
+"unit": "",
+"help": "The library that fills pits and traces flow directions on the DEM.",
+"kind": "choice",
+"level": "advanced",
+"default": "pyflwdir",
+"when": null,
+"choices": [
+[
+"pysheds",
+"pysheds — the original engine (keeps older validated runs identical)"
+],
+[
+"pyflwdir",
+"pyflwdir — priority-flood; handles large flat lakes (recommended)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#DELINEATION_ENGINE"
+},
+"DEM_CONDITIONING": {
+"label": "DEM conditioning",
+"unit": "",
+"help": "How pits and flats are removed before tracing flow.",
+"kind": "choice",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": [
+[
+"fill",
+"fill — raise pits to their spill level (classic)"
+],
+[
+"carve",
+"carve — cut through barriers instead of filling (Yamazaki 2012)"
+],
+[
+"carve_spread",
+"carve_spread — carve, then give flats a gentle slope"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#DEM_CONDITIONING"
+},
+"DEM_LAKE_MASK": {
+"label": "Lake / reservoir mask",
+"unit": "",
+"help": "Optional raster where values above 0 mark lakes or reservoirs; they are kept flat during DEM conditioning so their storage is not carved away.",
+"kind": "file",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#DEM_LAKE_MASK"
+},
+"CELL_SIZE": {
+"label": "Grid cell size",
+"unit": "m",
+"help": "Override the cell size read from the DEM. Leave empty unless you know you need it.",
+"kind": "float",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/terrain/#CELL_SIZE"
+},
+"PRECIP_METHOD": {
+"label": "Rainfall input",
+"unit": "",
+"help": "Where the rain comes from.",
+"kind": "choice",
+"level": "basic",
+"default": "uniform",
+"when": null,
+"choices": [
+[
+"uniform",
+"uniform — the same design storm everywhere (no data needed)"
+],
+[
+"thiessen",
+"thiessen — your rain-gauge records, nearest gauge per cell"
+],
+[
+"idw",
+"idw — your rain-gauge records, distance-weighted"
+],
+[
+"imerg_thiessen",
+"imerg_thiessen — NASA IMERG satellite rain, nearest pixel (Earth Engine)"
+],
+[
+"imerg_idw",
+"imerg_idw — NASA IMERG satellite rain, distance-weighted (Earth Engine)"
+],
+[
+"openmeteo_thiessen",
+"openmeteo_thiessen — Open-Meteo weather-model rain, forecast or past, nearest grid point (internet, no account)"
+],
+[
+"openmeteo_idw",
+"openmeteo_idw — Open-Meteo weather-model rain, forecast or past, distance-weighted (internet, no account)"
+],
+[
+"gridded",
+"gridded — your own rain maps (NetCDF or GeoTIFF files); each cell takes the rain of the pixel it lies in"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_METHOD"
+},
+"RAIN_INTENSITY_MM_HR": {
+"label": "Rain intensity",
+"unit": "mm/h",
+"help": "Constant rain rate of the design storm. Use 0 to route an inflow hydrograph only.",
+"kind": "float",
+"level": "basic",
+"default": 20.0,
+"when": "PRECIP_METHOD is 'uniform'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#RAIN_INTENSITY_MM_HR"
+},
+"RAIN_DURATION_HOURS": {
+"label": "Storm duration",
+"unit": "hours",
+"help": "How long the design storm lasts.",
+"kind": "float",
+"level": "basic",
+"default": 3.0,
+"when": "PRECIP_METHOD is 'uniform'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#RAIN_DURATION_HOURS"
+},
+"PRECIP_GAUGE_FILE": {
+"label": "Gauge locations (CSV)",
+"unit": "",
+"help": "One row per gauge with columns gauge_id, name, easting_m, northing_m (coordinates in the map projection above).",
+"kind": "file",
+"level": "basic",
+"default": "",
+"when": "PRECIP_METHOD is one of 'thiessen', 'idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_GAUGE_FILE"
+},
+"PRECIP_TIMESERIES_FILE": {
+"label": "Gauge rainfall (CSV)",
+"unit": "",
+"help": "Columns time_s, then one column per gauge_id holding the rain depth (mm) that fell in the interval ending at that time.",
+"kind": "file",
+"level": "basic",
+"default": "",
+"when": "PRECIP_METHOD is one of 'thiessen', 'idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_TIMESERIES_FILE"
+},
+"PRECIP_IDW_POWER": {
+"label": "Distance-weighting power",
+"unit": "",
+"help": "How quickly a gauge's influence fades with distance (2 is standard).",
+"kind": "float",
+"level": "advanced",
+"default": 2.0,
+"when": "PRECIP_METHOD is one of 'idw', 'imerg_idw', 'openmeteo_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_IDW_POWER"
+},
+"PRECIP_EXCLUDE_OUTSIDE_STATIONS": {
+"label": "Ignore gauges outside the basin",
+"unit": "",
+"help": "Use only gauges that lie inside the delineated watershed.",
+"kind": "bool",
+"level": "advanced",
+"default": false,
+"when": "PRECIP_METHOD is one of 'thiessen', 'idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_EXCLUDE_OUTSIDE_STATIONS"
+},
+"PRECIP_GRID_FILES": {
+"label": "Rain files (NetCDF or GeoTIFF)",
+"unit": "",
+"help": "Your gridded rain: one NetCDF file, several (e.g. one per day), or GeoTIFFs that hold one time step each, with the time in each name. Give a file, a folder, or a pattern such as rain/*.tif.",
+"kind": "files",
+"level": "basic",
+"default": "",
+"when": "PRECIP_METHOD is 'gridded'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_GRID_FILES"
+},
+"PRECIP_GRID_VARIABLE": {
+"label": "Rain variable (NetCDF)",
+"unit": "",
+"help": "The name of the NetCDF variable that holds the rain. Leave it empty and MRRpy finds it (a variable marked as precipitation, or called precipitation, pr, tp, rain …).",
+"kind": "text",
+"level": "basic",
+"default": null,
+"when": "PRECIP_METHOD is 'gridded'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_GRID_VARIABLE"
+},
+"PRECIP_GRID_UNITS": {
+"label": "Unit of the rain values",
+"unit": "",
+"help": "What the numbers in the files mean. 'auto' reads the unit written in the file; NetCDF files usually say it, GeoTIFFs rarely do, so choose it here.",
+"kind": "choice",
+"level": "basic",
+"default": "auto",
+"when": "PRECIP_METHOD is 'gridded'",
+"choices": [
+[
+"auto",
+"auto — the unit written in the file"
+],
+[
+"mm",
+"mm — the depth that fell in each time step"
+],
+[
+"mm/h",
+"mm/h — a rain rate"
+],
+[
+"mm/day",
+"mm/day — a rain rate"
+],
+[
+"mm/s",
+"mm/s — a rain rate (the same as kg m-2 s-1)"
+],
+[
+"m",
+"m — the depth that fell in each time step, in metres"
+],
+[
+"in",
+"in — the depth that fell in each time step, in inches"
+],
+[
+"in/h",
+"in/h — a rain rate in inches per hour"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_GRID_UNITS"
+},
+"PRECIP_GRID_TIME_STAMP": {
+"label": "Time of each map",
+"unit": "",
+"help": "Whether the time of each map marks the end of its time step (as in a rain-gauge table) or its start. 'auto' uses the time bounds written in a NetCDF file, else the end; the run log says which it used.",
+"kind": "choice",
+"level": "advanced",
+"default": "auto",
+"when": "PRECIP_METHOD is 'gridded'",
+"choices": [
+[
+"auto",
+"auto — the file's time bounds, else the end of the step"
+],
+[
+"end",
+"end — each time is the end of its step"
+],
+[
+"start",
+"start — each time is the start of its step"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_GRID_TIME_STAMP"
+},
+"PRECIP_GRID_RUNNING_TOTAL": {
+"label": "Values are a running total",
+"unit": "",
+"help": "Turn on when each map holds the rain added up since the first time, as many weather models write it. MRRpy then takes the difference between maps; where the total drops, a new total starts.",
+"kind": "bool",
+"level": "advanced",
+"default": false,
+"when": "PRECIP_METHOD is 'gridded'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_GRID_RUNNING_TOTAL"
+},
+"PRECIP_GRID_TIME_FORMAT": {
+"label": "Date pattern in the file names",
+"unit": "",
+"help": "For files without a time inside (GeoTIFFs): how the date is written in each name, with %Y year, %m month, %d day, %H hour, %M minute — e.g. %Y%m%d%H for rain_2024092706.tif. Leave it empty and MRRpy tries the common patterns.",
+"kind": "text",
+"level": "advanced",
+"default": null,
+"when": "PRECIP_METHOD is 'gridded'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_GRID_TIME_FORMAT"
+},
+"PRECIP_GRID_CRS": {
+"label": "Projection of the rain grid",
+"unit": "",
+"help": "Only needed when the files do not say it: the coordinate system of the rain grid, e.g. EPSG:4326 for latitude and longitude.",
+"kind": "text",
+"level": "advanced",
+"default": null,
+"when": "PRECIP_METHOD is 'gridded'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_GRID_CRS"
+},
+"EVENT_START_UTC": {
+"label": "Storm start (UTC)",
+"unit": "",
+"help": "When the event starts, as 'YYYY-MM-DD HH:MM' in UTC. Sets the window of satellite, weather-model or gridded rain (for Open-Meteo it may lie in the next 16 days, for a forecast; for your own rain files, empty means their first time) and the date of the satellite soil-moisture map.",
+"kind": "datetime",
+"level": "basic",
+"default": null,
+"when": "(PRECIP_METHOD is one of 'imerg_thiessen', 'imerg_idw', 'openmeteo_thiessen', 'openmeteo_idw') or (PRECIP_METHOD is 'gridded') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess' and VSA_SD_SOURCE is 'gee') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and VSA_SD_SOURCE is 'gee')",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#EVENT_START_UTC"
+},
+"IMERG_UTC_OFFSET_HOURS": {
+"label": "Local time offset from UTC",
+"unit": "hours",
+"help": "Hours to add to UTC to get local time (Nepal = 5.75). Used for the local-time IMERG window.",
+"kind": "float",
+"level": "advanced",
+"default": 5.75,
+"when": "PRECIP_METHOD is one of 'imerg_thiessen', 'imerg_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#IMERG_UTC_OFFSET_HOURS"
+},
+"IMERG_START_LOCAL": {
+"label": "IMERG window start (local time)",
+"unit": "",
+"help": "Override the start of the satellite-rain window, 'YYYY-MM-DD HH:MM'.",
+"kind": "datetime",
+"level": "advanced",
+"default": null,
+"when": "PRECIP_METHOD is one of 'imerg_thiessen', 'imerg_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#IMERG_START_LOCAL"
+},
+"IMERG_END_LOCAL": {
+"label": "IMERG window end (local time)",
+"unit": "",
+"help": "Override the end of the satellite-rain window, 'YYYY-MM-DD HH:MM'.",
+"kind": "datetime",
+"level": "advanced",
+"default": null,
+"when": "PRECIP_METHOD is one of 'imerg_thiessen', 'imerg_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#IMERG_END_LOCAL"
+},
+"IMERG_DATASET": {
+"label": "IMERG Earth Engine collection",
+"unit": "",
+"help": "The Earth Engine image collection to read.",
+"kind": "text",
+"level": "advanced",
+"default": "NASA/GPM_L3/IMERG_V07",
+"when": "PRECIP_METHOD is one of 'imerg_thiessen', 'imerg_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#IMERG_DATASET"
+},
+"IMERG_BAND": {
+"label": "IMERG band",
+"unit": "",
+"help": "The rain-rate band to read.",
+"kind": "text",
+"level": "advanced",
+"default": "precipitation",
+"when": "PRECIP_METHOD is one of 'imerg_thiessen', 'imerg_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#IMERG_BAND"
+},
+"PRECIP_IMERG_FORCE_DOWNLOAD": {
+"label": "Download IMERG again",
+"unit": "",
+"help": "Ignore IMERG files cached in the results folder and download them again.",
+"kind": "bool",
+"level": "advanced",
+"default": false,
+"when": "PRECIP_METHOD is one of 'imerg_thiessen', 'imerg_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_IMERG_FORCE_DOWNLOAD"
+},
+"IMERG_BBOX_BUFFER_M": {
+"label": "Margin around the basin for IMERG",
+"unit": "m",
+"help": "Extra distance around the basin when selecting satellite pixels.",
+"kind": "float",
+"level": "advanced",
+"default": 11132.0,
+"when": "PRECIP_METHOD is one of 'imerg_thiessen', 'imerg_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#IMERG_BBOX_BUFFER_M"
+},
+"OPENMETEO_SOURCE": {
+"label": "Open-Meteo archive",
+"unit": "",
+"help": "Which Open-Meteo archive to read. 'auto' takes the forecast for storms from the last three months on (future ones too, up to 16 days ahead) and the historical archive for older storms. 'single_run' replays one past model run as it was issued, for a true forecast hindcast.",
+"kind": "choice",
+"level": "advanced",
+"default": "auto",
+"when": "PRECIP_METHOD is one of 'openmeteo_thiessen', 'openmeteo_idw'",
+"choices": [
+[
+"auto",
+"auto — pick from the storm date (recommended)"
+],
+[
+"forecast",
+"forecast — the last 3 months and up to 16 days ahead"
+],
+[
+"historical",
+"historical — reanalysis (ERA5 …) and analyses, 1940 to a few days ago"
+],
+[
+"historical_forecast",
+"historical_forecast — archived high-resolution model runs, since about 2021"
+],
+[
+"single_run",
+"single_run — one model run as issued (a forecast hindcast), since 2024"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#OPENMETEO_SOURCE"
+},
+"OPENMETEO_MODEL": {
+"label": "Open-Meteo weather model",
+"unit": "",
+"help": "The model whose rain to use, by its Open-Meteo name. 'best_match' is Open-Meteo's fixed rule, not a fit to observations: for each hour it takes the finest-grid model that covers the place, and it works everywhere. Others include ecmwf_ifs, gfs_seamless, icon_seamless, ukmo_seamless, jma_seamless and era5 (historical); the MRRpy manual lists the ones that give rain.",
+"kind": "text",
+"level": "advanced",
+"default": "best_match",
+"when": "PRECIP_METHOD is one of 'openmeteo_thiessen', 'openmeteo_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#OPENMETEO_MODEL"
+},
+"OPENMETEO_RUN": {
+"label": "Model run to replay (UTC)",
+"unit": "",
+"help": "For a single model run: when the run was issued, 'YYYY-MM-DD HH:MM' in UTC (ECMWF IFS runs at 00, 06, 12 and 18). It must not be after the storm start; the gap between the two is the forecast lead time.",
+"kind": "datetime",
+"level": "advanced",
+"default": null,
+"when": "PRECIP_METHOD is one of 'openmeteo_thiessen', 'openmeteo_idw' and OPENMETEO_SOURCE is 'single_run'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#OPENMETEO_RUN"
+},
+"OPENMETEO_MINUTELY_15": {
+"label": "Open-Meteo rain every 15 minutes",
+"unit": "",
+"help": "Read rain every 15 minutes instead of every hour. Only Central Europe and North America have true 15-minute model rain; elsewhere each hour is spread evenly. Not available from the historical archive.",
+"kind": "bool",
+"level": "advanced",
+"default": false,
+"when": "PRECIP_METHOD is one of 'openmeteo_thiessen', 'openmeteo_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#OPENMETEO_MINUTELY_15"
+},
+"OPENMETEO_POINT_SPACING_M": {
+"label": "Open-Meteo sampling distance",
+"unit": "m",
+"help": "Distance between the points where rain is requested. Each point is served by the model cell it falls in and points in the same cell merge, so a spacing below the model's cell size samples every cell. It is widened automatically if more than 400 points would be needed.",
+"kind": "float",
+"level": "advanced",
+"default": 5000.0,
+"when": "PRECIP_METHOD is one of 'openmeteo_thiessen', 'openmeteo_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#OPENMETEO_POINT_SPACING_M"
+},
+"OPENMETEO_BBOX_BUFFER_M": {
+"label": "Margin around the basin for Open-Meteo",
+"unit": "m",
+"help": "Extra distance around the basin when requesting rain, so cells near its edge have model points on every side.",
+"kind": "float",
+"level": "advanced",
+"default": 10000.0,
+"when": "PRECIP_METHOD is one of 'openmeteo_thiessen', 'openmeteo_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#OPENMETEO_BBOX_BUFFER_M"
+},
+"PRECIP_OPENMETEO_FORCE_DOWNLOAD": {
+"label": "Download Open-Meteo again",
+"unit": "",
+"help": "Ignore Open-Meteo rain cached in the results folder and download it again, for example to get the latest forecast. A changed date, model or archive downloads again anyway.",
+"kind": "bool",
+"level": "advanced",
+"default": false,
+"when": "PRECIP_METHOD is one of 'openmeteo_thiessen', 'openmeteo_idw'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#PRECIP_OPENMETEO_FORCE_DOWNLOAD"
+},
+"RAIN_SNOW_ELEV_LOW": {
+"label": "All rain below elevation",
+"unit": "m",
+"help": "Snow partition: at or below this elevation all precipitation is rain. Set it with the 'all snow above' elevation; set both equal for a sharp cutoff.",
+"kind": "float",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#RAIN_SNOW_ELEV_LOW"
+},
+"RAIN_SNOW_ELEV_HIGH": {
+"label": "All snow above elevation",
+"unit": "m",
+"help": "At or above this elevation precipitation falls as snow and does not run off during the event; in between, the rain share ramps down linearly.",
+"kind": "float",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/precipitation/#RAIN_SNOW_ELEV_HIGH"
+},
+"RUNOFF_SOURCE": {
+"label": "Runoff method",
+"unit": "",
+"help": "How rain is split into runoff and water that soaks into the ground.",
+"kind": "choice",
+"level": "basic",
+"default": "none",
+"when": null,
+"choices": [
+[
+"none",
+"none — all rain becomes runoff (no losses; good for testing)"
+],
+[
+"coefficient",
+"coefficient — a fixed runoff fraction per cell, from a raster"
+],
+[
+"raster",
+"raster — runoff maps you computed elsewhere, over time"
+],
+[
+"scs_cn",
+"scs_cn — SCS Curve Number"
+],
+[
+"physical",
+"physical — impervious areas, infiltration and/or saturation (VSA-OPM)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_SOURCE"
+},
+"RUNOFF_COEFFICIENT_PATH": {
+"label": "Runoff-coefficient raster",
+"unit": "",
+"help": "GeoTIFF of the fraction of rain that runs off, 0 to 1, per cell.",
+"kind": "file",
+"level": "basic",
+"default": "",
+"when": "RUNOFF_SOURCE is 'coefficient'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_COEFFICIENT_PATH"
+},
+"RUNOFF_RASTER_MANIFEST": {
+"label": "Runoff raster list (CSV)",
+"unit": "",
+"help": "CSV with columns time_s and filepath: one runoff GeoTIFF per time.",
+"kind": "file",
+"level": "basic",
+"default": "",
+"when": "RUNOFF_SOURCE is 'raster'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_RASTER_MANIFEST"
+},
+"RUNOFF_CN_SOURCE": {
+"label": "Curve numbers from",
+"unit": "",
+"help": "Where the per-cell curve number comes from.",
+"kind": "choice",
+"level": "basic",
+"default": "gee",
+"when": "RUNOFF_SOURCE is 'scs_cn'",
+"choices": [
+[
+"scalar",
+"scalar — one curve number everywhere"
+],
+[
+"gee",
+"gee — GCN250 global curve-number map (Earth Engine)"
+],
+[
+"raster",
+"raster — your curve-number GeoTIFF"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_CN_SOURCE"
+},
+"RUNOFF_CN_AMC": {
+"label": "Soil wetness before the storm",
+"unit": "",
+"help": "Antecedent moisture condition: dry, normal or wet.",
+"kind": "choice",
+"level": "basic",
+"default": "ii",
+"when": "RUNOFF_SOURCE is 'scs_cn'",
+"choices": [
+[
+"i",
+"i — dry"
+],
+[
+"ii",
+"ii — normal"
+],
+[
+"iii",
+"iii — wet"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_CN_AMC"
+},
+"RUNOFF_CN": {
+"label": "Curve number",
+"unit": "",
+"help": "From about 30 (very permeable) to 98 (paved). With a raster it fills the gaps.",
+"kind": "float",
+"level": "basic",
+"default": 75.0,
+"when": "RUNOFF_SOURCE is 'scs_cn' and RUNOFF_CN_SOURCE is one of 'scalar', 'raster'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_CN"
+},
+"RUNOFF_CN_PATH": {
+"label": "Curve-number raster",
+"unit": "",
+"help": "GeoTIFF of curve numbers (taken as normal wetness).",
+"kind": "file",
+"level": "basic",
+"default": "",
+"when": "RUNOFF_SOURCE is 'scs_cn' and RUNOFF_CN_SOURCE is 'raster'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_CN_PATH"
+},
+"RUNOFF_SCS_Ia_FACTOR": {
+"label": "Initial abstraction ratio (Ia/S)",
+"unit": "",
+"help": "Share of the soil's storage that is filled before runoff starts (0.2 is the textbook value; 0.05 is common for urban areas).",
+"kind": "float",
+"level": "advanced",
+"default": 0.2,
+"when": "RUNOFF_SOURCE is 'scs_cn'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_SCS_Ia_FACTOR"
+},
+"RUNOFF_MECHANISMS": {
+"label": "Processes to include",
+"unit": "",
+"help": "Pick any combination; they are combined per cell without counting water twice.",
+"kind": "multichoice",
+"level": "basic",
+"default": [
+"impervious",
+"infiltration_excess",
+"saturation_excess"
+],
+"when": "RUNOFF_SOURCE is 'physical'",
+"choices": [
+[
+"impervious",
+"impervious — paved and built-up areas shed their rain"
+],
+[
+"infiltration_excess",
+"infiltration_excess — rain faster than the soil absorbs (Green-Ampt)"
+],
+[
+"saturation_excess",
+"saturation_excess — saturated soils near streams (VSA-OPM)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#RUNOFF_MECHANISMS"
+},
+"IMPERVIOUS_SOURCE": {
+"label": "Impervious areas from",
+"unit": "",
+"help": "Where the paved / built-up fraction of each cell comes from.",
+"kind": "choice",
+"level": "basic",
+"default": "none",
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'impervious'",
+"choices": [
+[
+"none",
+"none — no impervious areas"
+],
+[
+"lcz",
+"lcz — WUDAPT Local Climate Zones (Earth Engine)"
+],
+[
+"lulc",
+"lulc — ESA WorldCover land cover (Earth Engine)"
+],
+[
+"raster",
+"raster — your impervious-fraction GeoTIFF (0 to 1)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#IMPERVIOUS_SOURCE"
+},
+"IMPERVIOUS_RASTER_PATH": {
+"label": "Impervious-fraction raster",
+"unit": "",
+"help": "GeoTIFF with the impervious fraction (0 to 1) of each cell.",
+"kind": "file",
+"level": "basic",
+"default": null,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'impervious' and IMPERVIOUS_SOURCE is 'raster'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#IMPERVIOUS_RASTER_PATH"
+},
+"GA_SUCTION_SOURCE": {
+"label": "Soil suction from",
+"unit": "",
+"help": "Green-Ampt wetting-front suction: one value or from soil texture.",
+"kind": "choice",
+"level": "basic",
+"default": "scalar",
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess'",
+"choices": [
+[
+"scalar",
+"scalar — one value everywhere"
+],
+[
+"texture",
+"texture — from SoilGrids sand and clay (Earth Engine)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#GA_SUCTION_SOURCE"
+},
+"GA_SUCTION_M": {
+"label": "Soil suction head",
+"unit": "m",
+"help": "Green-Ampt wetting-front suction (loam about 0.1 to 0.2 m). Also fills gaps in the texture map.",
+"kind": "float",
+"level": "basic",
+"default": 0.15,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#GA_SUCTION_M"
+},
+"GA_KSAT_SOURCE": {
+"label": "Infiltration rate from",
+"unit": "",
+"help": "Where the soil's vertical infiltration rate (Ksat) comes from.",
+"kind": "choice",
+"level": "basic",
+"default": "scalar",
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess'",
+"choices": [
+[
+"scalar",
+"scalar — one value everywhere"
+],
+[
+"gee",
+"gee — HiHydroSoil map (Earth Engine)"
+],
+[
+"raster",
+"raster — your Ksat GeoTIFF in mm/h"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#GA_KSAT_SOURCE"
+},
+"GA_KSAT_MMHR": {
+"label": "Soil infiltration rate (vertical Ksat)",
+"unit": "mm/h",
+"help": "How fast saturated soil soaks up water: sand about 50, loam about 10, clay about 1 mm/h. Also fills gaps in a map.",
+"kind": "float",
+"level": "basic",
+"default": 12.0,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#GA_KSAT_MMHR"
+},
+"GA_KSAT_DEPTH_CM": {
+"label": "Soil depth for the Ksat map",
+"unit": "cm",
+"help": "The HiHydroSoil Ksat is averaged over this top layer of soil: 30 cm for short intense bursts, 60 cm as the all-round default, 100 cm for long frontal rain on tight clay subsoils.",
+"kind": "float",
+"level": "advanced",
+"default": 60.0,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and GA_KSAT_SOURCE is 'gee'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#GA_KSAT_DEPTH_CM"
+},
+"GA_RECOVERY": {
+"label": "Let the soil dry out between storms",
+"unit": "",
+"help": "Soaked-in water drains out of the top soil layer in dry weather, so a later storm meets drier soil again (the EPA SWMM method, from Ksat alone). Keep it on for runs of weeks to years. Off means the soil only gets wetter for the whole run.",
+"kind": "bool",
+"level": "advanced",
+"default": true,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#GA_RECOVERY"
+},
+"GA_KSAT_RASTER": {
+"label": "Ksat raster",
+"unit": "",
+"help": "GeoTIFF of vertical Ksat in mm/h.",
+"kind": "file",
+"level": "basic",
+"default": null,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and GA_KSAT_SOURCE is 'raster'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#GA_KSAT_RASTER"
+},
+"GA_KSAT_SCALE": {
+"label": "Ksat multiplier",
+"unit": "",
+"help": "Calibration factor applied to the Ksat map.",
+"kind": "float",
+"level": "advanced",
+"default": 1.0,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and GA_KSAT_SOURCE is one of 'gee', 'raster'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#GA_KSAT_SCALE"
+},
+"VSA_SD_SOURCE": {
+"label": "Soil storage from",
+"unit": "",
+"help": "Where the soil's water-storage capacity and starting dryness come from.",
+"kind": "choice",
+"level": "basic",
+"default": "manual",
+"when": "(RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess')",
+"choices": [
+[
+"manual",
+"manual — the values typed below"
+],
+[
+"gee",
+"gee — SERVES satellite soil moisture + SoilGrids (Earth Engine; needs the storm date)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_SD_SOURCE"
+},
+"VSA_SD_MAX_INITIAL": {
+"label": "Root-zone depth (soil storage)",
+"unit": "m",
+"help": "Depth of soil that can hold water before it saturates. Replaced by satellite estimates when soil storage comes from SERVES.",
+"kind": "float",
+"level": "basic",
+"default": 0.1,
+"when": "(RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess')",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_SD_MAX_INITIAL"
+},
+"VSA_PHI": {
+"label": "Drainable porosity",
+"unit": "",
+"help": "Share of the soil volume that can drain (0 to 1).",
+"kind": "float",
+"level": "basic",
+"default": 0.35,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_PHI"
+},
+"VSA_K_SAT": {
+"label": "Sideways soil conductivity",
+"unit": "m/day",
+"help": "How fast water drains sideways through saturated soil toward streams (not the vertical infiltration rate).",
+"kind": "float",
+"level": "basic",
+"default": 44.0,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_K_SAT"
+},
+"VSA_Q_MAX": {
+"label": "River flow before the storm",
+"unit": "m³/s",
+"help": "Observed flow at the outlet just before the event; it sets how wet the basin starts.",
+"kind": "float",
+"level": "basic",
+"default": 100.0,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_Q_MAX"
+},
+"VSA_SD_MIN": {
+"label": "Minimum soil deficit",
+"unit": "m",
+"help": "Floor on the saturation deficit, to keep the sandbox stable.",
+"kind": "float",
+"level": "advanced",
+"default": 0.001,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_SD_MIN"
+},
+"VSA_PER_POLYGON": {
+"label": "Separate soil store per rainfall zone",
+"unit": "",
+"help": "Run one saturation sandbox per rainfall zone instead of one for the whole basin.",
+"kind": "bool",
+"level": "advanced",
+"default": true,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_PER_POLYGON"
+},
+"VSA_BASEFLOW": {
+"label": "Add pre-storm flow to the hydrograph",
+"unit": "",
+"help": "Add the pre-storm river flow to the reported outlet hydrograph, so it is directly comparable with gauge records.",
+"kind": "bool",
+"level": "advanced",
+"default": false,
+"when": "RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_BASEFLOW"
+},
+"VSA_SD_REDUCER": {
+"label": "Combine satellite deficit per zone by",
+"unit": "",
+"help": "How the per-cell satellite deficit is summarised for each zone.",
+"kind": "choice",
+"level": "advanced",
+"default": "mean",
+"when": "(RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess' and VSA_SD_SOURCE is 'gee') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and VSA_SD_SOURCE is 'gee')",
+"choices": [
+[
+"mean",
+"mean — the zone average"
+],
+[
+"max",
+"max — the driest cell"
+],
+[
+"divide",
+"divide — the value at the zone's drainage divide"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_SD_REDUCER"
+},
+"VSA_DEFICIT_RASTER": {
+"label": "Deficit raster file",
+"unit": "",
+"help": "Where the downloaded soil-deficit raster is cached.",
+"kind": "file",
+"level": "advanced",
+"default": null,
+"when": "(RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess' and VSA_SD_SOURCE is 'gee') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and VSA_SD_SOURCE is 'gee')",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#VSA_DEFICIT_RASTER"
+},
+"SERVES_SATELLITE": {
+"label": "Satellite for soil moisture (SERVES)",
+"unit": "",
+"help": "Which satellite's land-surface data SERVES uses.",
+"kind": "choice",
+"level": "advanced",
+"default": "landsat",
+"when": "(RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess' and VSA_SD_SOURCE is 'gee') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and VSA_SD_SOURCE is 'gee')",
+"choices": [
+[
+"landsat",
+"landsat — 30 m"
+],
+[
+"sentinel2",
+"sentinel2 — 10–20 m"
+],
+[
+"modis",
+"modis — 500 m, daily"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#SERVES_SATELLITE"
+},
+"SERVES_SEARCH_WINDOW": {
+"label": "Look back for a clear image",
+"unit": "days",
+"help": "How many days before the storm to search for a usable image.",
+"kind": "int",
+"level": "advanced",
+"default": 30,
+"when": "(RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess' and VSA_SD_SOURCE is 'gee') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and VSA_SD_SOURCE is 'gee')",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#SERVES_SEARCH_WINDOW"
+},
+"SOILGRIDS_DEPTH": {
+"label": "SoilGrids depth",
+"unit": "",
+"help": "Which soil layer to read from SoilGrids.",
+"kind": "choice",
+"level": "advanced",
+"default": "b30",
+"when": "(RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'saturation_excess' and VSA_SD_SOURCE is 'gee') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and VSA_SD_SOURCE is 'gee') or (RUNOFF_SOURCE is 'physical' and RUNOFF_MECHANISMS includes 'infiltration_excess' and GA_SUCTION_SOURCE is 'texture')",
+"choices": [
+[
+"b0",
+"b0 — surface"
+],
+[
+"b10",
+"b10 — 10 cm"
+],
+[
+"b30",
+"b30 — 30 cm"
+],
+[
+"b60",
+"b60 — 60 cm"
+],
+[
+"b100",
+"b100 — 100 cm"
+],
+[
+"b200",
+"b200 — 200 cm"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/runoff/#SOILGRIDS_DEPTH"
+},
+"MANNINGS_N_SOURCE": {
+"label": "Ground roughness from",
+"unit": "",
+"help": "Where Manning's n (surface roughness) of each cell comes from.",
+"kind": "choice",
+"level": "basic",
+"default": "scalar",
+"when": null,
+"choices": [
+[
+"scalar",
+"scalar — one value everywhere"
+],
+[
+"lulc",
+"lulc — ESA WorldCover land cover (Earth Engine)"
+],
+[
+"lcz",
+"lcz — WUDAPT Local Climate Zones (Earth Engine)"
+],
+[
+"raster",
+"raster — your Manning's n GeoTIFF"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/roughness/#MANNINGS_N_SOURCE"
+},
+"MANNINGS_N": {
+"label": "Manning's n of the ground",
+"unit": "",
+"help": "Surface roughness: pavement about 0.015, grass 0.03 to 0.05, forest about 0.1. Also fills gaps in maps.",
+"kind": "float",
+"level": "basic",
+"default": 0.09,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/roughness/#MANNINGS_N"
+},
+"MANNINGS_N_LULC_PATH": {
+"label": "Land-cover raster",
+"unit": "",
+"help": "'gee' downloads ESA WorldCover; or give the path of your own WorldCover-coded GeoTIFF.",
+"kind": "text",
+"level": "advanced",
+"default": "gee",
+"when": "MANNINGS_N_SOURCE is 'lulc'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/roughness/#MANNINGS_N_LULC_PATH"
+},
+"MANNINGS_N_RASTER_PATH": {
+"label": "Manning's n raster",
+"unit": "",
+"help": "GeoTIFF of Manning's n per cell.",
+"kind": "file",
+"level": "basic",
+"default": null,
+"when": "MANNINGS_N_SOURCE is 'raster'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/roughness/#MANNINGS_N_RASTER_PATH"
+},
+"LULC_LOOKUP_CSV": {
+"label": "Land-cover lookup table",
+"unit": "",
+"help": "Maps ESA WorldCover classes to roughness, impervious share and root-zone depth. The default ships with MRRpy.",
+"kind": "file",
+"level": "advanced",
+"default": "/home/richapokhrel/MRRpy/MRRpy/data/lulc_lookup.csv",
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/roughness/#LULC_LOOKUP_CSV"
+},
+"LCZ_LOOKUP_CSV": {
+"label": "Local-climate-zone lookup table",
+"unit": "",
+"help": "Maps WUDAPT LCZ classes to roughness, impervious share and root-zone depth. The default ships with MRRpy.",
+"kind": "file",
+"level": "advanced",
+"default": "/home/richapokhrel/MRRpy/MRRpy/data/lcz_lookup.csv",
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/roughness/#LCZ_LOOKUP_CSV"
+},
+"MANNINGS_N_CHANNEL": {
+"label": "Manning's n in river channels",
+"unit": "",
+"help": "Roughness used on river-channel cells instead of the ground value: one number, a value per stream order, values by elevation, or a raster.",
+"kind": "channel_n",
+"level": "basic",
+"default": 0.035,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/roughness/#MANNINGS_N_CHANNEL"
+},
+"CHANNEL_MIN_AREA_KM2": {
+"label": "Smallest river (drainage area)",
+"unit": "km²",
+"help": "Cells draining more than this area are river channels (capped at 10 % of the basin for small catchments).",
+"kind": "float",
+"level": "advanced",
+"default": 10.0,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_MIN_AREA_KM2"
+},
+"CHANNEL_FACCUM_THRESHOLD": {
+"label": "Smallest river (cells)",
+"unit": "cells",
+"help": "The same threshold counted in upstream cells; overrides the drainage area above.",
+"kind": "int",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_FACCUM_THRESHOLD"
+},
+"CHANNEL_ROUTING": {
+"label": "Give rivers a real channel",
+"unit": "",
+"help": "Recommended. River cells get a channel narrower than the grid cell instead of spreading water over the whole cell.",
+"kind": "bool",
+"level": "advanced",
+"default": true,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_ROUTING"
+},
+"CHANNEL_GEOMETRY": {
+"label": "Channel size from",
+"unit": "",
+"help": "How each river cell's width and bankfull depth are set.",
+"kind": "choice",
+"level": "advanced",
+"default": "discharge",
+"when": "CHANNEL_ROUTING is on",
+"choices": [
+[
+"order",
+"order — tables by stream order (legacy)"
+],
+[
+"area",
+"area — US curves versus drainage area (Bieger 2015)"
+],
+[
+"discharge",
+"discharge — sized to carry the bankfull (2-year) flood (recommended)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_GEOMETRY"
+},
+"CHANNEL_QBF_M3S": {
+"label": "Bankfull flow (about the 2-year flood)",
+"unit": "",
+"help": "The flow the river carries before spilling onto its floodplain. Automatic uses a global estimate at the outlet (Earth Engine when available, otherwise drainage area), usually within a factor of 2. Or give your 2-year flood, or a regional formula.",
+"kind": "qbf",
+"level": "basic",
+"default": null,
+"when": "CHANNEL_ROUTING is on and CHANNEL_GEOMETRY is 'discharge'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_QBF_M3S"
+},
+"CHANNEL_QBF_AREA_KM2": {
+"label": "…measured at a gauge draining",
+"unit": "km²",
+"help": "Drainage area of the gauge your 2-year flood comes from. Empty means the basin outlet.",
+"kind": "float",
+"level": "basic",
+"default": null,
+"when": "CHANNEL_ROUTING is on and CHANNEL_GEOMETRY is 'discharge' and CHANNEL_QBF_M3S is a number",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_QBF_AREA_KM2"
+},
+"CHANNEL_QBF_AREA_EXP": {
+"label": "Bankfull-flow growth exponent",
+"unit": "",
+"help": "Bankfull flow grows downstream as drainage area to this power (0.75 fits most basins).",
+"kind": "float",
+"level": "advanced",
+"default": 0.75,
+"when": "CHANNEL_ROUTING is on and CHANNEL_GEOMETRY is 'discharge' and CHANNEL_QBF_M3S is automatic or a number",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_QBF_AREA_EXP"
+},
+"CHANNEL_SLOPE_REACH_M": {
+"label": "Reach length for channel slope",
+"unit": "m",
+"help": "Distance over which the river slope is measured when sizing the channel depth.",
+"kind": "float",
+"level": "advanced",
+"default": 1000.0,
+"when": "CHANNEL_ROUTING is on and CHANNEL_GEOMETRY is 'discharge'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_SLOPE_REACH_M"
+},
+"CHANNEL_MIN_DEPTH_M": {
+"label": "Minimum bankfull depth",
+"unit": "m",
+"help": "Floor on the channel's bankfull depth.",
+"kind": "float",
+"level": "advanced",
+"default": 0.1,
+"when": "CHANNEL_ROUTING is on and CHANNEL_GEOMETRY is 'discharge'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_MIN_DEPTH_M"
+},
+"CHANNEL_HG": {
+"label": "Width and depth curve",
+"unit": "",
+"help": "Bankfull width and depth versus drainage area: a published regional curve (Bieger et al. 2015) or your own coefficients.",
+"kind": "hg",
+"level": "basic",
+"default": "bieger_usa",
+"when": "CHANNEL_ROUTING is on and CHANNEL_GEOMETRY is 'area'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_HG"
+},
+"CHANNEL_WIDTH_BY_ORDER": {
+"label": "Channel width by stream order",
+"unit": "m",
+"help": "Width for stream order 1, 2, 3, …, comma-separated. Higher orders reuse the last value.",
+"kind": "order_table",
+"level": "basic",
+"default": {
+"1": 3.0,
+"2": 5.0,
+"3": 8.0,
+"4": 12.0,
+"5": 18.0,
+"6": 28.0,
+"7": 45.0,
+"8": 70.0
+},
+"when": "CHANNEL_ROUTING is on and CHANNEL_GEOMETRY is 'order'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_WIDTH_BY_ORDER"
+},
+"CHANNEL_DEPTH_BY_ORDER": {
+"label": "Bankfull depth by stream order",
+"unit": "m",
+"help": "Bankfull depth for stream order 1, 2, 3, …, comma-separated.",
+"kind": "order_table",
+"level": "basic",
+"default": {
+"1": 0.5,
+"2": 0.8,
+"3": 1.2,
+"4": 1.6,
+"5": 2.2,
+"6": 3.0,
+"7": 4.0,
+"8": 5.0
+},
+"when": "CHANNEL_ROUTING is on and CHANNEL_GEOMETRY is 'order'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_DEPTH_BY_ORDER"
+},
+"CHANNEL_SUBGRID": {
+"label": "Cut the channel below the ground",
+"unit": "",
+"help": "The channel bed sits its bankfull depth below the DEM; above bankfull, water spreads over the whole cell (LISFLOOD-FP style).",
+"kind": "bool",
+"level": "advanced",
+"default": true,
+"when": "CHANNEL_ROUTING is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#CHANNEL_SUBGRID"
+},
+"MANNINGS_N_FLOODPLAIN": {
+"label": "Manning's n above the banks",
+"unit": "",
+"help": "Roughness for flow above bankfull on river cells.",
+"kind": "float",
+"level": "advanced",
+"default": null,
+"when": "CHANNEL_ROUTING is on and CHANNEL_SUBGRID is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#MANNINGS_N_FLOODPLAIN"
+},
+"BASEFLOW_SPECIFIC_Q": {
+"label": "Steady baseflow in rivers",
+"unit": "m³/s per km²",
+"help": "Constant flow per km² of drainage area; rivers then start at that depth. 0 starts them dry.",
+"kind": "float",
+"level": "advanced",
+"default": 0.0,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/channels/#BASEFLOW_SPECIFIC_Q"
+},
+"ROUTING_SCHEME": {
+"label": "Routing method",
+"unit": "",
+"help": "How water moves from cell to cell.",
+"kind": "choice",
+"level": "basic",
+"default": "kinematic",
+"when": null,
+"choices": [
+[
+"kinematic",
+"kinematic — follows the ground slope (fast, simple)"
+],
+[
+"diffusive",
+"diffusive — explicit diffusion wave (deprecated: use diffusive_implicit)"
+],
+[
+"muskingum",
+"muskingum — Muskingum–Cunge (grid-independent attenuation)"
+],
+[
+"dynamic",
+"dynamic — local-inertial wave (experimental, under development)"
+],
+[
+"diffusive_implicit",
+"diffusive_implicit — stable diffusion wave, handles backwater and flat ground (CPU)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#ROUTING_SCHEME"
+},
+"TOTAL_SIMULATION_TIME_HOURS": {
+"label": "Simulation length",
+"unit": "hours",
+"help": "How long to simulate, from the start of the rain.",
+"kind": "float",
+"level": "basic",
+"default": 96.0,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#TOTAL_SIMULATION_TIME_HOURS"
+},
+"OUTPUT_INTERVAL_SECONDS": {
+"label": "Save results every",
+"unit": "seconds",
+"help": "How often the hydrograph (and any maps) are recorded.",
+"kind": "int",
+"level": "basic",
+"default": 600,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#OUTPUT_INTERVAL_SECONDS"
+},
+"TIME_STEP_SECONDS": {
+"label": "Time step",
+"unit": "seconds",
+"help": "The starting calculation step. With the adaptive time step on, MRRpy adjusts it for stability and speed.",
+"kind": "float",
+"level": "advanced",
+"default": 2.0,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#TIME_STEP_SECONDS"
+},
+"DIFFUSION_THETA": {
+"label": "Diffusion weight θ",
+"unit": "",
+"help": "0 behaves like kinematic routing; 1 uses the full water-surface slope.",
+"kind": "float",
+"level": "advanced",
+"default": 1.0,
+"when": "ROUTING_SCHEME is 'diffusive'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#DIFFUSION_THETA"
+},
+"DYNAMIC_FLUX_THETA": {
+"label": "Flux-centering weight θ",
+"unit": "",
+"help": "1.0 is the original Bates scheme; 0.7 to 0.9 damps oscillations.",
+"kind": "float",
+"level": "advanced",
+"default": 0.8,
+"when": "ROUTING_SCHEME is 'dynamic'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#DYNAMIC_FLUX_THETA"
+},
+"IMPLICIT_SOLVER": {
+"label": "Implicit linear solver",
+"unit": "",
+"help": "Back-end for each implicit step.",
+"kind": "choice",
+"level": "advanced",
+"default": "auto",
+"when": "ROUTING_SCHEME is 'diffusive_implicit'",
+"choices": [
+[
+"auto",
+"auto — Numba if installed, otherwise SciPy"
+],
+[
+"numba",
+"numba — fast parallel tree sweep"
+],
+[
+"splu",
+"splu — SciPy sparse LU (no Numba needed)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#IMPLICIT_SOLVER"
+},
+"IMPLICIT_NUM_THREADS": {
+"label": "Solver threads",
+"unit": "",
+"help": "CPU threads for the implicit solver. More than about 32 usually gets slower.",
+"kind": "int",
+"level": "advanced",
+"default": null,
+"when": "ROUTING_SCHEME is 'diffusive_implicit'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#IMPLICIT_NUM_THREADS"
+},
+"IMPLICIT_THETA": {
+"label": "Implicit time weighting θ",
+"unit": "",
+"help": "1.0 is backward Euler (robust); 0.5 is Crank–Nicolson.",
+"kind": "float",
+"level": "advanced",
+"default": 1.0,
+"when": "ROUTING_SCHEME is 'diffusive_implicit'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#IMPLICIT_THETA"
+},
+"IMPLICIT_MAX_ITERS": {
+"label": "Picard iterations per step",
+"unit": "",
+"help": "Maximum iterations of the lagged-conveyance loop.",
+"kind": "int",
+"level": "advanced",
+"default": 8,
+"when": "ROUTING_SCHEME is 'diffusive_implicit'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#IMPLICIT_MAX_ITERS"
+},
+"IMPLICIT_TOL": {
+"label": "Picard tolerance",
+"unit": "m",
+"help": "Convergence tolerance on the largest water-level change.",
+"kind": "float",
+"level": "advanced",
+"default": 0.0001,
+"when": "ROUTING_SCHEME is 'diffusive_implicit'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#IMPLICIT_TOL"
+},
+"IMPLICIT_RELAX": {
+"label": "Conductance relaxation",
+"unit": "",
+"help": "Under-relaxation that helps the iterations converge at large steps (1.0 = off).",
+"kind": "float",
+"level": "advanced",
+"default": 0.7,
+"when": "ROUTING_SCHEME is 'diffusive_implicit'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#IMPLICIT_RELAX"
+},
+"IMPLICIT_SLOPE_FLOOR": {
+"label": "Water-surface slope floor",
+"unit": "m/m",
+"help": "Smallest water-surface slope used in the conductance.",
+"kind": "float",
+"level": "advanced",
+"default": 1e-08,
+"when": "ROUTING_SCHEME is 'diffusive_implicit'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#IMPLICIT_SLOPE_FLOOR"
+},
+"ROUTING_INFLOW_BC": {
+"label": "Inflow hydrographs",
+"unit": "",
+"help": "Water entering the model from upstream: one point per line as 'name, latitude, longitude, hydrograph.csv'. The CSV has columns time_hr (or time_s) and Q_m3s. Each point snaps to the nearest river cell.",
+"kind": "points",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/inflows/#ROUTING_INFLOW_BC"
+},
+"ADAPTIVE_TIMESTEP": {
+"label": "Adaptive time step",
+"unit": "",
+"help": "Let MRRpy grow or shrink the time step for stability and speed (recommended).",
+"kind": "bool",
+"level": "advanced",
+"default": true,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#ADAPTIVE_TIMESTEP"
+},
+"CFL_TARGET": {
+"label": "Courant number target",
+"unit": "",
+"help": "Stability target for the explicit methods (below 1).",
+"kind": "float",
+"level": "advanced",
+"default": 0.85,
+"when": "ADAPTIVE_TIMESTEP is on and ROUTING_SCHEME is not 'diffusive_implicit'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#CFL_TARGET"
+},
+"IMPLICIT_CFL_TARGET": {
+"label": "Courant target (implicit)",
+"unit": "",
+"help": "The implicit method is stable at any step; this keeps each step accurate (1 to 3 is typical).",
+"kind": "float",
+"level": "advanced",
+"default": 2.0,
+"when": "ADAPTIVE_TIMESTEP is on and ROUTING_SCHEME is 'diffusive_implicit'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#IMPLICIT_CFL_TARGET"
+},
+"CFL_DT_MAX": {
+"label": "Largest time step",
+"unit": "seconds",
+"help": "Upper limit on the adaptive step.",
+"kind": "float",
+"level": "advanced",
+"default": 5.0,
+"when": "ADAPTIVE_TIMESTEP is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#CFL_DT_MAX"
+},
+"CFL_DT_MIN": {
+"label": "Smallest time step",
+"unit": "seconds",
+"help": "Lower limit on the adaptive step.",
+"kind": "float",
+"level": "advanced",
+"default": 0.01,
+"when": "ADAPTIVE_TIMESTEP is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#CFL_DT_MIN"
+},
+"CFL_DT_GROW": {
+"label": "Step growth factor",
+"unit": "",
+"help": "How fast the step may grow from one step to the next.",
+"kind": "float",
+"level": "advanced",
+"default": 1.5,
+"when": "ADAPTIVE_TIMESTEP is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#CFL_DT_GROW"
+},
+"MIN_SLOPE": {
+"label": "Minimum slope",
+"unit": "m/m",
+"help": "Smallest bed slope used anywhere, so flat cells still drain.",
+"kind": "float",
+"level": "advanced",
+"default": 0.0001,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#MIN_SLOPE"
+},
+"MIN_DEPTH_M": {
+"label": "Minimum water depth",
+"unit": "m",
+"help": "Depths below this count as dry.",
+"kind": "float",
+"level": "advanced",
+"default": 1e-06,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#MIN_DEPTH_M"
+},
+"MANNING_SLOPE_CAP": {
+"label": "Cap on friction slope",
+"unit": "m/m",
+"help": "Limits the slope used for flow speed on near-vertical cells (e.g. 0.05 to 0.10), to avoid unrealistic velocities.",
+"kind": "float",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#MANNING_SLOPE_CAP"
+},
+"FLUX_LIMITER": {
+"label": "Flux limiter",
+"unit": "",
+"help": "Keeps a cell from sending out more water than it holds (the safety net of the explicit methods). Turn off only with an adaptive time step.",
+"kind": "bool",
+"level": "advanced",
+"default": true,
+"when": "ROUTING_SCHEME is one of 'kinematic', 'diffusive'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/routing/#FLUX_LIMITER"
+},
+"ROUTING_GAUGES": {
+"label": "Virtual gauges",
+"unit": "",
+"help": "Extra points where depth and flow are recorded (gauges.csv), one per line as 'name, latitude, longitude'. Each snaps to the nearest river cell.",
+"kind": "points",
+"level": "basic",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#ROUTING_GAUGES"
+},
+"SAVE_FIELDS": {
+"label": "Save maps over time",
+"unit": "",
+"help": "Record depth, velocity and discharge maps at every output time, for flood maps and animations.",
+"kind": "bool",
+"level": "basic",
+"default": false,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#SAVE_FIELDS"
+},
+"FIELD_VARS": {
+"label": "Maps to save",
+"unit": "",
+"help": "Which quantities to record.",
+"kind": "multichoice",
+"level": "advanced",
+"default": [
+"depth",
+"velocity",
+"discharge"
+],
+"when": "SAVE_FIELDS is on",
+"choices": [
+[
+"depth",
+"depth — water depth (m)"
+],
+[
+"velocity",
+"velocity — flow speed (m/s)"
+],
+[
+"discharge",
+"discharge — flow (m³/s)"
+],
+[
+"volume",
+"volume — stored water (m³)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#FIELD_VARS"
+},
+"FIELD_STRIDE": {
+"label": "Save maps every Nth output time",
+"unit": "",
+"help": "Record maps less often to save memory and disk.",
+"kind": "int",
+"level": "advanced",
+"default": 1,
+"when": "SAVE_FIELDS is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#FIELD_STRIDE"
+},
+"FIELD_OUTPUT_DIR": {
+"label": "Folder for the maps",
+"unit": "",
+"help": "Where the maps are written.",
+"kind": "folder",
+"level": "advanced",
+"default": null,
+"when": "SAVE_FIELDS is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#FIELD_OUTPUT_DIR"
+},
+"INUNDATION_MAP": {
+"label": "Flood depth and extent maps",
+"unit": "",
+"help": "Spread the river flow over the land beside the rivers, on the real ground, and write maps of flood depth and extent. The routing itself does not change.",
+"kind": "bool",
+"level": "basic",
+"default": false,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#INUNDATION_MAP"
+},
+"INUNDATION_METHOD": {
+"label": "How to spread the water",
+"unit": "",
+"help": "hand is quick and maps every river: each stretch of river gets one water level, spread over the land below it. 2d simulates the water moving over the ground of one area, with the routed rivers flowing in: slower, but water spreads, ponds and backs up as it really does. It was closer to measured flood levels in every test. Use it for the town or valley you care about (set the area below). sfincs runs the same 2D simulation with the free SFINCS program, which you install yourself: about 10 times faster on a graphics card, about as fast as 2d on a processor unless its cells are larger.",
+"kind": "choice",
+"level": "basic",
+"default": "hand",
+"when": "INUNDATION_MAP is on",
+"choices": [
+[
+"hand",
+"hand — quick water levels for every river"
+],
+[
+"2d",
+"2d — flood simulation over one area (more exact, slower)"
+],
+[
+"sfincs",
+"sfincs — the same flood simulation by the SFINCS program (fast on a graphics card; install SFINCS first)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#INUNDATION_METHOD"
+},
+"INUNDATION_AREA": {
+"label": "Area for the flood maps",
+"unit": "west, south, east, north",
+"help": "The box to map, in longitude/latitude degrees, e.g. a town or a valley. The flow still comes from the whole basin. For the 2D simulation, put the box around the place you care about with the river running through it; rivers flow in and out across its edges.",
+"kind": "bbox",
+"level": "basic",
+"default": null,
+"when": "INUNDATION_MAP is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#INUNDATION_AREA"
+},
+"INUNDATION_DEM": {
+"label": "Elevation data for the flood maps",
+"unit": "",
+"help": "A finer DEM draws sharper flood edges; the river flow is passed to it from the model. 'auto' uses your Earth Engine DEM at its finest resolution when the model ran coarser (e.g. FABDEM 30 m for a 90 m run), else the model grid.",
+"kind": "choice",
+"level": "basic",
+"default": "auto",
+"when": "INUNDATION_MAP is on",
+"choices": [
+[
+"auto",
+"auto — a finer copy of the run's DEM when there is one"
+],
+[
+"model_grid",
+"model_grid — the grid the model ran on"
+],
+[
+"file",
+"file — my own finer DEM (e.g. LiDAR)"
+],
+[
+"nasadem",
+"nasadem — download NASADEM (void-filled SRTM), 30 m"
+],
+[
+"srtm",
+"srtm — download SRTM GL1 v3, 30 m"
+],
+[
+"merit",
+"merit — download MERIT DEM (hydrologically conditioned), 92 m"
+],
+[
+"alos",
+"alos — download ALOS World 3D (AW3D30) v4.1, 30 m"
+],
+[
+"copernicus_glo30",
+"copernicus_glo30 — download Copernicus DEM GLO-30 (2024-1), 30 m"
+],
+[
+"fabdem",
+"fabdem — download FABDEM v1.2 (Forest And Buildings removed Copernicus DEM), 30 m"
+],
+[
+"usgs_3dep_1m",
+"usgs_3dep_1m — download USGS 3DEP 1m (lidar), 1 m"
+],
+[
+"gmted2010",
+"gmted2010 — download GMTED2010 (coarse global fallback), 232 m"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#INUNDATION_DEM"
+},
+"INUNDATION_DEM_PATH": {
+"label": "Finer DEM file for the flood maps",
+"unit": "",
+"help": "A GeoTIFF of ground elevation, finer than the model grid, in any projection.",
+"kind": "file",
+"level": "basic",
+"default": null,
+"when": "INUNDATION_MAP is on and INUNDATION_DEM is 'file'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#INUNDATION_DEM_PATH"
+},
+"INUNDATION_DEM_SCALE_M": {
+"label": "Flood-map DEM resolution",
+"unit": "m",
+"help": "Cell size to download the flood-map DEM at. Empty uses the dataset's own finest resolution.",
+"kind": "float",
+"level": "advanced",
+"default": null,
+"when": "INUNDATION_MAP is on and INUNDATION_DEM is not 'model_grid' or 'file'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#INUNDATION_DEM_SCALE_M"
+},
+"SFINCS_PATH": {
+"label": "SFINCS program",
+"unit": "",
+"help": "Where the SFINCS program is: the program file or its folder. Empty finds the one 'MRRpy install-sfincs' set up (run it once to get SFINCS), else the SFINCS_PATH environment variable or 'sfincs' on the PATH.",
+"kind": "file",
+"level": "basic",
+"default": null,
+"when": "INUNDATION_MAP is on and INUNDATION_METHOD is 'sfincs'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#SFINCS_PATH"
+},
+"SFINCS_CELL_SIZE_M": {
+"label": "SFINCS cell size",
+"unit": "m",
+"help": "SFINCS computes on cells this wide and keeps the finer ground of the map inside each cell in tables; the maps are drawn on the fine ground. Larger cells are faster but put the peak water lower. Empty uses 2 map cells (20 m on a 10 m map): in a test, about 5 times faster than the map's own cells, with the same flood extent and the peak water about 0.2 m lower (4 map cells: 0.4 m lower). The map's own cell size gives the water levels of the 2d method.",
+"kind": "float",
+"level": "advanced",
+"default": null,
+"when": "INUNDATION_MAP is on and INUNDATION_METHOD is 'sfincs'",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#SFINCS_CELL_SIZE_M"
+},
+"INUNDATION_ANIMATION": {
+"label": "Flood animation (GIF)",
+"unit": "",
+"help": "Also write an animation of the largest flood spreading and draining, with the hydrograph beside it.",
+"kind": "bool",
+"level": "basic",
+"default": true,
+"when": "INUNDATION_MAP is on",
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#INUNDATION_ANIMATION"
+},
+"RESTART_FROM": {
+"label": "Start from a saved state",
+"unit": "",
+"help": "A state file saved by an earlier run on the same grid (in its state folder). The run starts with that run's water in the rivers and the soil instead of dry. Rain, inflow and storm times still count from this run's start.",
+"kind": "file",
+"level": "advanced",
+"default": null,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#RESTART_FROM"
+},
+"MASS_BALANCE_REPORT": {
+"label": "Water-balance report",
+"unit": "",
+"help": "Check that no water is lost or created, and write mass_balance.csv.",
+"kind": "bool",
+"level": "advanced",
+"default": true,
+"when": null,
+"choices": null,
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#MASS_BALANCE_REPORT"
+},
+"BACKEND": {
+"label": "Computer to run on",
+"unit": "",
+"help": "A GPU can be much faster for large grids. If no GPU is found MRRpy falls back to the CPU and says so.",
+"kind": "choice",
+"level": "basic",
+"default": "cpu",
+"when": null,
+"choices": [
+[
+"cpu",
+"cpu — works everywhere"
+],
+[
+"gpu",
+"gpu — NVIDIA GPU via CuPy (pip install MRRpy[gpu])"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#BACKEND"
+},
+"GPU_PRECISION": {
+"label": "GPU number precision",
+"unit": "",
+"help": "float32 is faster on most GPUs; float64 is more exact.",
+"kind": "choice",
+"level": "advanced",
+"default": "float64",
+"when": "BACKEND is 'gpu'",
+"choices": [
+[
+"float64",
+"float64 — double precision (exact)"
+],
+[
+"float32",
+"float32 — single precision (faster)"
+]
+],
+"docs": "https://mrrpy.readthedocs.io/en/latest/manual/outputs/#GPU_PRECISION"
+}
+}
+}

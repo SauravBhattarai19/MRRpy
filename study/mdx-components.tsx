@@ -34,6 +34,7 @@ import Tree3DWidget           from './src/components/tree/Tree3DWidget';
 import FlattenOrderWidget     from './src/components/tree/FlattenOrderWidget';
 import ThreeWalksWidget       from './src/components/tree/ThreeWalksWidget';
 import LevelScheduleWidget    from './src/components/tree/LevelScheduleWidget';
+import InMRRpy                from './src/components/mrrpy/InMRRpy';
 import PipelineDiagram        from './src/components/overview/PipelineDiagram';
 import OneStepWidget          from './src/components/overview/OneStepWidget';
 import River3DWidget          from './src/components/route/River3DWidget';
@@ -89,6 +90,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     FlattenOrderWidget,
     ThreeWalksWidget,
     LevelScheduleWidget,
+    InMRRpy,
     PipelineDiagram,
     OneStepWidget,
     River3DWidget,

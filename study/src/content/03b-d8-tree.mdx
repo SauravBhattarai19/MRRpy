@@ -149,4 +149,10 @@ The browser code behind these widgets (`study/src/lib/tree/tree.ts`) is a line-b
 | Tree solve | fold leaves into parents, back-substitute | $O(n)$, zero fill-in; needs D8 (not MFD) |
 | Levels | 1 + highest child level | parallel rounds = longest flow path + 1 |
 
+<InMRRpy code={['MRRpy/core/routing/terrain.py', 'MRRpy/core/routing/hydraulics.py', 'MRRpy/core/routing/implicit.py', 'MRRpy/utils/gpu_utils.py']}>
+
+There is nothing to set: MRRpy builds this tree once per run, at the start of routing (`initialise_grid`), from `flow_direction.tif`. Every routing scheme then walks the same list, `ds_idx`.
+
+</InMRRpy>
+
 **Chapter 4 →** The kinematic wave: what each cell actually computes when it is visited.

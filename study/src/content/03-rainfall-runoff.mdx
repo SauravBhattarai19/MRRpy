@@ -336,19 +336,21 @@ Greener vegetation ⟹ higher NDVI ⟹ wetter soil (θ near field capacity) ⟹ 
 5. **Per-polygon mode** gives every gauge zone its own sandbox, so spatially variable rain drives spatially variable saturation.
 6. Almost every parameter is **measured, not guessed**: SERVES turns satellite greenness into $SD_{\max}$; SoilGrids and HiHydroSoil give porosity, $\phi$, texture-based $\psi$, and $K_v$; land cover gives roughness, root depth, and imperviousness — every `'gee'` source has a scalar fallback.
 
-The most relevant settings (`MRRpy.Config`) for this chapter:
+<InMRRpy settings={['RUNOFF_SOURCE', 'RUNOFF_MECHANISMS', 'VSA_Q_MAX', 'VSA_SD_SOURCE', 'VSA_SD_MAX_INITIAL', 'VSA_PHI', 'VSA_K_SAT', 'VSA_PER_POLYGON', 'GA_SUCTION_SOURCE', 'GA_KSAT_SOURCE', 'GA_RECOVERY', 'IMPERVIOUS_SOURCE']} code={['MRRpy/core/runoff/physical.py', 'MRRpy/core/runoff/mechanisms.py', 'MRRpy/core/runoff/soil.py', 'MRRpy/core/runoff/engine.py']}>
 
-| Knob | Default | Why |
-|---|---|---|
-| `RUNOFF_SOURCE` | `'physical'` | The full model; `RUNOFF_MECHANISMS` picks the mechanisms |
-| `VSA_SD_MAX_INITIAL` | 0.1 m | Root-zone deficit fallback; overridden by SERVES |
-| `VSA_Q_MAX` | 100 m³/s | Observed pre-storm baseflow — the one calibration number |
-| `VSA_PHI` | 0.35 | Drainable porosity fallback; overridden by SoilGrids |
-| `VSA_K_SAT` | 44 m/day | *Lateral* sandbox drainage conductivity |
-| `VSA_PER_POLYGON` | True | One sandbox per gauge zone |
-| `RUNOFF_MECHANISMS` | `['impervious', 'infiltration_excess', 'saturation_excess']` | Which mechanisms run; `'infiltration_excess'` adds Horton |
-| `GA_SUCTION_SOURCE` | `'texture'` | Per-cell $\psi$ from SoilGrids texture |
-| `GA_KSAT_SOURCE` | `'gee'` | Per-cell vertical $K_v$ from HiHydroSoil v2.0 |
-| `IMPERVIOUS_SOURCE` | `'lcz'` | Urban impervious fraction from Local Climate Zones |
+MRRpy's defaults run offline: no runoff model at all, and one number per soil property when you choose one. The whole satellite chain of §3.8 is these lines:
+
+```yaml
+RUNOFF_SOURCE: physical
+RUNOFF_MECHANISMS: [impervious, infiltration_excess, saturation_excess]
+VSA_Q_MAX: 100                    # baseflow before the storm (m³/s): the one number you supply
+VSA_SD_SOURCE: gee                # root-zone deficit from satellites (SERVES)
+GA_SUCTION_SOURCE: texture        # suction from SoilGrids texture
+GA_KSAT_SOURCE: gee               # vertical Ksat from HiHydroSoil
+IMPERVIOUS_SOURCE: lcz            # paved fraction from Local Climate Zones
+GEE_PROJECT: your-earth-engine-project
+```
+
+</InMRRpy>
 
 Notice the single human input is `VSA_Q_MAX` — one baseflow reading calibrates the initial VSA; everything else is satellite-derived or a physical constant. With the soil's behaviour now fully specified, the next chapters route the resulting runoff downstream: Chapter 4 builds the kinematic wave, Chapter 5 adds backwater and spreading, and Chapter 6 solves the diffusion wave in big steps.

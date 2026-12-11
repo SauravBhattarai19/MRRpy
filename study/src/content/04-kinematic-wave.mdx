@@ -76,6 +76,21 @@ Give every cell the bucket of §4.1 and the curve of §4.2, and you have MRRpy's
 | Grid smear | $D_\text{grid} = \tfrac{c\,\Delta x}{2}(1-C)$ | zero at $C = 1$ |
 | Safe step | $\Delta t = \min(0.85\,\Delta x / \max c,\ \Delta t_\text{max})$, $Q_\text{out} \le V/\Delta t$ | one clock, no overdraft |
 
+<InMRRpy settings={['ROUTING_SCHEME', 'MANNINGS_N_CHANNEL', 'MIN_SLOPE', 'ADAPTIVE_TIMESTEP', 'CFL_TARGET', 'CFL_DT_MAX', 'FLUX_LIMITER', 'OUTPUT_INTERVAL_SECONDS']} code={['MRRpy/core/routing/router.py', 'MRRpy/core/routing/hydraulics.py', 'MRRpy/core/routing/terrain.py']}>
+
+The rivers in this chapter are these settings, MRRpy's defaults:
+
+```yaml
+ROUTING_SCHEME: kinematic
+MANNINGS_N_CHANNEL: 0.035   # roughness n in the river (§4.2)
+ADAPTIVE_TIMESTEP: true     # one clock for all cells, set by the fastest wave (§4.5)
+CFL_TARGET: 0.85            # the Courant number MRRpy aims at (§4.5)
+CFL_DT_MAX: 5.0             # but never a step longer than this; §4.6 shows a longer cap smears less
+FLUX_LIMITER: true          # never let a cell send more than it holds (§4.7)
+```
+
+</InMRRpy>
+
 <details>
 <summary>For graduate students: where the kinematic wave comes from, and its error</summary>
 

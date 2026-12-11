@@ -126,4 +126,19 @@ $$
 | Topological order | Sort by $z$ descending | Guarantees upstream-first processing |
 | Flow accumulation | FA = topo-order sum | Hilltop = 1; channel = large FA |
 
+<InMRRpy settings={['DEM_PATH', 'DEM_BOUNDS_WGS84', 'DEM_SOURCE', 'DEM_SCALE_M', 'TARGET_CRS_EPSG', 'DELINEATION_ENGINE', 'DEM_CONDITIONING']} code={['MRRpy/core/dem_processing.py', 'MRRpy/utils/crs.py']}>
+
+MRRpy reprojects the DEM to metres, removes the pits and draws the D8 arrows in its first stage, `process_dem`:
+
+```yaml
+DEM_PATH: my_dem.tif           # your own DEM ...
+# DEM_BOUNDS_WGS84: [85.1, 27.5, 85.6, 27.9]   # ... or leave DEM_PATH blank and download this box
+# DEM_SCALE_M: 90                               #     (needs an Earth Engine project, GEE_PROJECT)
+DEM_CONDITIONING: fill         # raise every pit to its spill level (§1.3)
+```
+
+`MRRpy run -c run.yaml --stages process_dem` runs only this step and writes `clipped_dem.tif`, `flow_direction.tif` and `clipped_flow_accumulation.tif`.
+
+</InMRRpy>
+
 **Chapter 2 →** Watershed delineation — draw catchment boundaries automatically from any DEM.

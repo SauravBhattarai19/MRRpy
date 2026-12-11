@@ -55,6 +55,18 @@ Solving for the water surface needs the neighbours' depths at the same time (Cha
 | Muskingum–Cunge | $O_2 = C_0 I_2 + C_1 I_1 + C_2 O_1$ | a blend of three known flows |
 | Its spreading number | $D_g = Q/(B S_0 c \Delta x)$, $X = (1 - D_g)/2$ | good for $0 \le X \le 0.5$ |
 
+<InMRRpy settings={['ROUTING_SCHEME', 'MIN_SLOPE', 'CHANNEL_ROUTING', 'CHANNEL_GEOMETRY']} code={['MRRpy/core/routing/router.py', 'MRRpy/core/routing/hydraulics.py', 'MRRpy/core/routing/implicit.py']}>
+
+Choosing the scheme is one line. The channel width $B$ in $D$ and $D_g$ comes from the channel settings:
+
+```yaml
+ROUTING_SCHEME: diffusive_implicit   # backwater and spreading; Chapter 6 shows how it is solved
+# ROUTING_SCHEME: muskingum          # spreading without a solve; on flat rivers see §5.4 first
+CHANNEL_ROUTING: true                # rivers get their own width B, narrower than a cell
+```
+
+</InMRRpy>
+
 <details>
 <summary>For graduate students: the diffusion wave, Cunge's matching, and the flat-reach limit</summary>
 

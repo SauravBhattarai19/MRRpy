@@ -65,6 +65,20 @@ MRRpy's default is `ROUTING_SCHEME="kinematic"`; set `"muskingum"` or `"diffusiv
 | Two sweeps | fold into the downstream cell, back-substitute from the outlet | down the river and back |
 | Step length | $\Delta t = \text{IMPLICIT\_CFL\_TARGET}\cdot\Delta x / \max c$ | stable at any length; shorter is more accurate |
 
+<InMRRpy settings={['ROUTING_SCHEME', 'IMPLICIT_CFL_TARGET', 'IMPLICIT_THETA', 'IMPLICIT_RELAX', 'IMPLICIT_TOL', 'IMPLICIT_MAX_ITERS', 'IMPLICIT_SOLVER', 'IMPLICIT_NUM_THREADS', 'OUTPUT_INTERVAL_SECONDS']} code={['MRRpy/core/routing/implicit.py', 'MRRpy/core/routing/router.py']}>
+
+The defaults are the widgets of this chapter. The step-length slider of the opening picture is one line:
+
+```yaml
+ROUTING_SCHEME: diffusive_implicit
+IMPLICIT_CFL_TARGET: 2.0      # longer steps: faster, less accurate (the opening picture)
+IMPLICIT_RELAX: 0.7           # straighten the curve, but move the guess only 70 % of the way (§6.2)
+IMPLICIT_TOL: 0.0001          # stop when the guess moves less than 0.1 mm (§6.2)
+OUTPUT_INTERVAL_SECONDS: 600  # no step is longer than this
+```
+
+</InMRRpy>
+
 <details>
 <summary>For graduate students: the linear algebra, the time scheme, and the cost</summary>
 

@@ -237,3 +237,22 @@ study/
   in a widget: the server build turns it into a TAB. Use a normal string.
 - The overview (`content/00-overview.mdx`, `components/overview/`) must stay in step with
   the six stages of `run_time_loop`: rain, runoff, outflow, move, keep, record.
+
+---
+
+## CONNECTION TO THE MRRpy PACKAGE
+
+- Every chapter ends with an `<InMRRpy settings={[...]} code={[...]}>` card (a server
+  component, `src/components/mrrpy/InMRRpy.tsx`): the settings it taught, with MRRpy's own
+  label, default, help text, choices and "matters only when", each linked to its row in the
+  user manual (mrrpy.readthedocs.io), and links to the source files on GitHub. Its children
+  hold a ```yaml snippet and commands. Never write a setting's default or help by hand.
+- `scripts/export_mrrpy.py` (mrrpy env) writes `src/data/mrrpy/settings.json` from
+  `MRRpy/config_schema.py` and checks the course: every card's setting and file exists,
+  every ```yaml block in `src/content` loads into `Config` and passes `validate()` (except
+  the reader's DEM file), and every `` `SETTING_NAME` `` in the prose is a real setting.
+  Re-run it after any change to MRRpy's settings; it must end "all checks passed".
+- An unknown setting in a card also stops `npm run build`.
+- The site is deployed to GitHub Pages under `/MRRpy` by `.github/workflows/deploy-study.yml`
+  on every push to main that touches `study/`. Internal links must go through `next/link`
+  (MDX links do, via `mdx-components.tsx`) so they keep the base path.

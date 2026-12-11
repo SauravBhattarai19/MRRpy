@@ -125,4 +125,18 @@ Solutions: (1) Priority-Flood + $\varepsilon$-gradient (Barnes 2014); (2) least-
 | Flow accumulation | FA ≥ τ defines the channel network | Larger τ → fewer, longer streams |
 | Strahler order | Confluence of equal orders increments order | Quantifies network branching complexity |
 
+<InMRRpy settings={['OUTPUT_POINT', 'MODEL_AREA', 'CHANNEL_MIN_AREA_KM2']} code={['MRRpy/core/dem_processing.py']}>
+
+The outlet is the one point you give. MRRpy moves it onto the nearest large river (one of the 1 % of cells that drain the most), then traces everything upstream of it:
+
+```yaml
+OUTPUT_POINT: [27.6322, 85.2933]   # latitude, longitude of the outlet
+MODEL_AREA: watershed              # or whole_dem: every cell, many outlets, no point needed
+CHANNEL_MIN_AREA_KM2: 10           # cells draining more than this are rivers (§2.3)
+```
+
+The basin is written as `watershed.tif` and `watershed.geojson` in the output folder.
+
+</InMRRpy>
+
 **Chapter 3 →** Rainfall–runoff processes — how precipitation becomes streamflow through Hortonian overland flow, saturation-excess, and infiltration.

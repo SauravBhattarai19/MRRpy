@@ -41,14 +41,33 @@ All three answer step c, *how much leaves each cell?*, in a different way.
 
 ---
 
-## Try It on Your Computer
+## The Same Storm in MRRpy
+
+Each chapter ends with a card like this one: the settings it taught, as MRRpy itself describes them, linked to the user manual and the code.
+
+<InMRRpy title="One run, from rain to river" settings={['DEM_PATH', 'OUTPUT_POINT', 'PRECIP_METHOD', 'RAIN_INTENSITY_MM_HR', 'RAIN_DURATION_HOURS', 'RUNOFF_SOURCE', 'ROUTING_SCHEME', 'TOTAL_SIMULATION_TIME_HOURS']} code={['MRRpy/pipeline.py', 'MRRpy/core/dem_processing.py', 'MRRpy/core/runoff/engine.py', 'MRRpy/core/routing/router.py']}>
+
+Save this as `run.yaml`, with the path to your own DEM and your outlet:
+
+```yaml
+DEM_PATH: my_dem.tif                # a map of heights (Chapter 1)
+OUTPUT_POINT: [27.6322, 85.2933]    # the outlet, latitude and longitude (Chapter 2)
+PRECIP_METHOD: uniform              # the same rain everywhere (stage a)
+RAIN_INTENSITY_MM_HR: 40
+RAIN_DURATION_HOURS: 0.5
+RUNOFF_SOURCE: physical             # the soil keeps some (stage b, Chapter 3)
+ROUTING_SCHEME: kinematic           # how much leaves each cell (stage c, Chapters 4-6)
+TOTAL_SIMULATION_TIME_HOURS: 6
+```
 
 ```bash
 pip install MRRpy
-MRRpy wizard -o run.yaml     # answer questions; writes a settings file for your basin
-MRRpy validate -c run.yaml   # checks the settings before a long run
-MRRpy run -c run.yaml        # runs it; hydrograph.csv lands in the output folder
+MRRpy validate -c run.yaml   # checks every setting before a long run
+MRRpy run -c run.yaml        # hydrograph.csv, run.log and the mass balance land in output/
+MRRpy wizard -o run.yaml     # or: answer questions and let MRRpy write the file
 ```
+
+</InMRRpy>
 
 Every widget in this course runs MRRpy's own equations in the browser. The routing widgets use a line-by-line copy of MRRpy's router that is checked against the package to within $10^{-9}$.
 

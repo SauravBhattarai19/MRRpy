@@ -192,6 +192,8 @@ At the Khokana gauge, HAND's water level rose only 0.65–0.71 times as much as 
 
 ## 7.12 — Using It in MRRpy
 
+<InMRRpy settings={['INUNDATION_MAP', 'INUNDATION_METHOD', 'INUNDATION_AREA', 'INUNDATION_DEM']} code={['MRRpy/core/inundation/network.py', 'MRRpy/core/inundation/rating.py', 'MRRpy/core/inundation/mapping.py', 'MRRpy/core/inundation/finegrid.py']}>
+
 ```yaml
 INUNDATION_MAP: true        # record flows during routing, draw maps at the end
 INUNDATION_METHOD: hand     # quick levels for every river (Chapter 8: 2d)
@@ -199,6 +201,8 @@ INUNDATION_DEM: auto        # e.g. FABDEM 30 m for a 90 m run; or file + INUNDAT
 ```
 
 A run writes `inundation/flood_depth_max.tif`, `flood_extent_max.tif/.geojson`, the time of the deepest water, the first time wet, hours wet, `hand.tif`, `reaches.csv`, `rating_curves.csv` and an animation. `MRRpy run -c run.yaml --stages inundation` redraws the maps with new settings without routing again. The user manual's chapter on outputs and Example 12 have the details.
+
+</InMRRpy>
 
 ---
 
