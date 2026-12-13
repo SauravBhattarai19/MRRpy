@@ -76,8 +76,17 @@ Then `Config(RUNOFF_SOURCE="my_method")`. Each step the time loop calls
 same class runs on the CPU and the GPU. `RUNOFF_MODES` maps every registered
 name to its class.
 
-A new physical *process* for `RUNOFF_SOURCE: physical` registers one level down,
-with `@register_mechanism` in `MRRpy/core/runoff/mechanisms.py`.
+A registered method is chosen by its name only; it has no number code, so the
+codes of the built-in methods never change. Register it before you make the
+`Config` or load a YAML file that names it, in the same Python session. The
+wizard, the Jupyter form and the QGIS plugin list the built-in methods only.
+`tests/test_registered_runoff.py` runs this example from start to end.
+
+A new physical *process* for `RUNOFF_SOURCE: physical` needs changes inside
+MRRpy: a class with `@register_mechanism` in `MRRpy/core/runoff/mechanisms.py`,
+its name in the `RUNOFF_MECHANISMS` choices in `MRRpy/config.py`, and a rule in
+`MRRpy/core/runoff/physical.py` for how it shares the rain with the other
+processes.
 
 ## Tests
 
