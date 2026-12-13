@@ -23,9 +23,8 @@ you use it in your work, please cite it:
 
 The *Cite this repository* button on the
 [GitHub page](https://github.com/SauravBhattarai19/MRRpy) gives the same
-reference in other formats. A paper describing MRRpy has been written for the
-*Journal of Open Source Software*; its reference will be added here once it is
-published.
+reference in other formats. A paper describing MRRpy is in preparation; its
+reference will be added here once it is published.
 
 ## Acknowledgements
 

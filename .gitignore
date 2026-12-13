@@ -150,3 +150,6 @@ notebooks/*.yaml
 
 # Personal interview prep (not part of the package)
 interview_prep/
+
+# Manuscripts are kept out of the repository (local copies only).
+/paper/

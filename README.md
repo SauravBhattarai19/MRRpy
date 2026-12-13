@@ -144,9 +144,8 @@ you use it in your work, please cite it:
 ```
 
 GitHub's *Cite this repository* button (from [CITATION.cff](CITATION.cff)) gives
-the same reference in other formats. A paper describing MRRpy has been written for
-the *Journal of Open Source Software*; its reference will be added here once it is
-published.
+the same reference in other formats. A paper describing MRRpy is in preparation;
+its reference will be added here once it is published.
 
 ## Acknowledgements
 
