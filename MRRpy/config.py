@@ -90,12 +90,30 @@ _ENUM_LIST = {
 }
 
 
+def _registered_runoff_modes():
+    """RUNOFF_SOURCE names added with ``@register`` beyond the built-in choices.
+
+    A runoff method registered from the user's own code (``from MRRpy.core.runoff
+    import RunoffMode, register``) is accepted by name.  It has no integer code,
+    so the codes of the built-in choices never change.
+    """
+    from .core.runoff.engine import RUNOFF_MODES
+    return [n for n in RUNOFF_MODES if n not in _ENUM_CHOICES["RUNOFF_SOURCE"]]
+
+
+# Fixed-choice options that also accept names registered at run time (by name
+# only), with the function that lists those names.  Called only when a value is
+# not a built-in choice, so the registry is imported only then.
+_ENUM_REGISTERED = {"RUNOFF_SOURCE": _registered_runoff_modes}
+
+
 def _normalize_enum(key, value, choices):
     """Normalise a single fixed-choice value to its canonical string.
 
     Accepts the canonical string (case-insensitive) or an integer code (int or
-    a digit-string like "1").  Raises ValueError listing the valid choices and
-    their codes on anything else.
+    a digit-string like "1"), and for the options in ``_ENUM_REGISTERED`` a
+    registered name.  Raises ValueError listing the valid choices and their
+    codes on anything else.
     """
     # Integer code (real int, or a bare digit string) → index into choices.
     if isinstance(value, bool):
@@ -116,13 +134,19 @@ def _normalize_enum(key, value, choices):
             f"{_choices_help(choices)}."
         )
 
+    extra = []
     if isinstance(value, str):
         v = value.strip().lower()
         if v in choices:
             return v
+        if key in _ENUM_REGISTERED:
+            extra = _ENUM_REGISTERED[key]()
+            if v in extra:
+                return v
+    registered = (f", or a registered name ({', '.join(extra)})" if extra else "")
     raise ValueError(
         f"{key}: {value!r} is not a valid choice; use one of "
-        f"{_choices_help(choices)}."
+        f"{_choices_help(choices)}{registered}."
     )
 
 

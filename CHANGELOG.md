@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.2 — 2026-12-13
+
+### Fixed
+- **Your own runoff method can be chosen.** A `RunoffMode` class registered
+  from your own code with `@register("my_method")` was refused by
+  `Config(RUNOFF_SOURCE="my_method")` ("not a valid choice"), although the
+  manual showed exactly this. `RUNOFF_SOURCE` now takes any registered name
+  (by name; it gets no number code, so the codes 0–4 of the built-in methods
+  stay the same). A new test registers the manual's example, a method that
+  turns 60 % of the rain into runoff, and routes a small basin with it: the
+  water balance gives 60 % of the rain as runoff and closes to 10⁻⁶. The manual
+  now also says what a new process for `physical` needs (it is not a plug-in).
+
 ## 1.1.1 — 2026-12-06
 
 ### Fixed

@@ -12,8 +12,9 @@ engine     : RunoffEngine — dispatches by cfg.RUNOFF_SOURCE
 physical   : PhysicalRunoffMode — the 'physical' generator, composing the
              mechanisms below.
 mechanisms : impervious / infiltration_excess / saturation_excess as
-             self-contained, combinable physics components (pluggable via
-             @register_mechanism).
+             self-contained, combinable physics components (registered with
+             @register_mechanism; a new one also needs its name in
+             config.RUNOFF_MECHANISMS and a rule in physical.py).
 soil       : soil-parameter resolution (SD_max, phi, Rawls suction table).
 gpu        : RunoffEngineGPU — CuPy device-array variant (import explicitly;
              kept out of this namespace so CPU-only installs never touch CuPy).
