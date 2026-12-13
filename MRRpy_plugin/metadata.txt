@@ -2,7 +2,7 @@
 name=MRRpy_plugin
 qgisMinimumVersion=3.16
 description=QGIS interface to MRRpy, a distributed rainfall–runoff and flood-routing model: DEM preprocessing and watershed delineation, gauge or IMERG satellite rainfall, physical (VSA saturation-excess / Green-Ampt / impervious) or SCS-CN runoff, and kinematic, diffusive, Muskingum–Cunge, dynamic or semi-implicit diffusive routing, with optional GPU (CuPy/CUDA) acceleration.
-version=4.1.1
+version=4.1.2
 author=ORISE / Saurav Bhattarai
 email=saurav.bhattarai.1999@gmail.com
 
@@ -30,7 +30,9 @@ deprecated=False
 server=False
 hasProcessingProvider=yes
 
-changelog=4.1.1
+changelog=4.1.2
+  - Tracks the MRRpy 1.1.2 core: a runoff method registered from your own Python code can be chosen by name in the Python API; the plugin itself is unchanged and lists the built-in methods
+  4.1.1
   - Tracks the MRRpy 1.1.1 core: SFINCS flood maps in steep rivers no longer come out too deep (SFINCS's speed limit is now its default, 10 m/s)
   4.1.0
   - Tracks the MRRpy 1.1 core: flood maps by the SFINCS program (a third flood-map method on the Routing tab and in the Processing algorithm, with the program and its cell size); install SFINCS with 'MRRpy install-sfincs'
