@@ -66,7 +66,7 @@ _ENUM_CHOICES = {
     "GA_SUCTION_SOURCE":     ["scalar", "texture"],
     "GA_KSAT_SOURCE":        ["scalar", "gee", "raster"],
     "IMPERVIOUS_SOURCE":     ["none", "lcz", "lulc", "raster"],
-    "VSA_SD_SOURCE":         ["manual", "gee"],
+    "VSA_SD_SOURCE":         ["manual", "gee", "smap"],
     "VSA_SD_REDUCER":        ["mean", "max", "divide"],
     "SERVES_SATELLITE":      ["landsat", "sentinel2", "modis"],
     "SOILGRIDS_DEPTH":       ["b0", "b10", "b30", "b60", "b100", "b200"],
@@ -381,10 +381,11 @@ class Config:
     VSA_K_SAT: float = 44.0            # lateral saturated conductivity [m/day]
     VSA_PER_POLYGON: bool = True
     VSA_BASEFLOW: bool = False         # seed routing with the steady VSA_Q_MAX baseflow
-    # SD_max & phi source: 'manual' (values above) or 'gee' (SERVES + SoilGrids)
+    # Soil storage and starting dryness: 'manual' (values above), 'gee' (SERVES
+    # + SoilGrids) or 'smap' (NASA SMAP root-zone soil moisture at EVENT_START_UTC)
     VSA_SD_SOURCE: str = "manual"
     VSA_SD_REDUCER: str = "mean"       # per-zone reducer: 'mean'|'max'|'divide'
-    VSA_DEFICIT_RASTER = None          # None → auto {OUTPUT_DIR}/deficit_serves_{date}.tif
+    VSA_DEFICIT_RASTER = None          # None → auto {OUTPUT_DIR}/deficit_{serves|smap}_{date}.tif
 
     # ═════════════════════════════════════════════════════════════════════════
     # 6.  SHARED SOIL / SATELLITE FORCING  (SERVES deficit, SoilGrids texture)
@@ -960,7 +961,8 @@ class Config:
             # GEE-backed parameter sources need a project — but only when the
             # mechanism that needs them is actually active.
             _needs_gee = (
-                ("saturation_excess" in mechs and self.VSA_SD_SOURCE == "gee")
+                (("saturation_excess" in mechs or "infiltration_excess" in mechs)
+                 and self.VSA_SD_SOURCE in ("gee", "smap"))
                 or ("infiltration_excess" in mechs
                     and (self.GA_KSAT_SOURCE == "gee"
                          or self.GA_SUCTION_SOURCE == "texture"))
@@ -969,7 +971,7 @@ class Config:
             )
             if _needs_gee and not (self.GEE_PROJECT or os.environ.get("GEE_PROJECT")):
                 errors.append(
-                    "A GEE-backed mechanism is active (SERVES SD, gridded Ksat, "
+                    "A GEE-backed mechanism is active (SERVES or SMAP soil, gridded Ksat, "
                     "texture suction, or LULC/LCZ Manning's/impervious) but "
                     "GEE_PROJECT is not set."
                 )

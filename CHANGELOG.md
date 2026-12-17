@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Starting soil moisture from SMAP.** `VSA_SD_SOURCE: smap` reads NASA's SMAP
+  root-zone soil wetness for the last 3 hours before the storm (9 km grid, from
+  April 2015, through Earth Engine). MRRpy interpolates it onto the routing grid
+  and applies it to the local soil's porosity, so both the Green-Ampt starting
+  deficit and the saturation store start from it. Built-up cells, which the soil
+  maps leave out, take the soil of the nearest mapped cell. It takes about 5
+  seconds for a 470 km² basin, and the files are reused on a rerun.
+
 ## 1.1.2 — 2026-12-13
 
 ### Fixed

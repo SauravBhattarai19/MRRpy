@@ -323,8 +323,8 @@ the peak.
 
 ### 4.6.5 Soil from satellite data
 
-With `VSA_SD_SOURCE = gee`, the soil storage comes from global maps for the day
-of the storm instead of typed values:
+With `VSA_SD_SOURCE = gee` (SERVES) or `smap` (below), the soil storage comes
+from global maps for the time of the storm instead of typed values. SERVES:
 
 $$
 \text{deficit} = \big(\phi_{total} - \theta\big) \cdot Z_r
@@ -344,6 +344,35 @@ storage of each rainfall zone, summarised by `VSA_SD_REDUCER`, and the
 Green–Ampt $\Delta\theta_0$ of every cell. The drainable porosity becomes the
 basin mean of porosity minus field capacity. If the download fails, MRRpy
 says so and uses the typed values.
+
+**SMAP.** With `VSA_SD_SOURCE = smap`, the starting soil moisture comes from
+NASA's SMAP Level-4 product instead: the SMAP satellite's measurements merged
+into a land model, every 3 hours on a 9 km grid, from 31 March 2015, about two
+days behind real time. MRRpy takes the last 3-hour average that ends before
+`EVENT_START_UTC`, so no rain of the storm itself is read. For a forecast it
+looks back up to 10 days and says how old the soil moisture is.
+
+SMAP gives the root-zone **wetness** $W$: the water in the top metre as a share
+of the pore space, 0 for dry and 1 for saturated. MRRpy moves it onto the
+routing grid in three steps:
+
+1. $W$ is interpolated between SMAP pixel centres, so the map has no steps at
+   the 9 km pixel edges. SMAP pixels with no value (open water) are left out;
+   a cell that still has none takes the nearest value.
+2. SMAP's land model has its own soil, often more porous than the local soil
+   map. $W$ is a share of the pores, so it carries over to the local soil:
+   $\Delta\theta_0 = \phi_{total}\,(1 - W)$, with $\phi_{total}$ from HiHydroSoil
+   (layer `SOILGRIDS_DEPTH`).
+3. The deficit is $\Delta\theta_0 \cdot Z_r$, as for SERVES.
+
+SoilGrids, and HiHydroSoil built from it, leave out built-up areas. Those cells
+take the soil of the nearest mapped cell (the pavement itself is the
+impervious mechanism's job). MRRpy saves `smap_wetness_<time>.tif` (SMAP's own
+pixels), `dtheta0_smap_<time>_<depth>.tif` and `deficit_smap_<time>_<depth>.tif`
+in the results folder and reuses them on a rerun. In the dense-gauge test
+basins (Sugar Creek, NC and South River, GA, 12 floods), SMAP wetness ranked the
+floods' runoff in the right order; SERVES, built for the growing season, did not
+in winter.
 
 <!-- settings: VSA_SD_SOURCE VSA_SD_REDUCER VSA_DEFICIT_RASTER SERVES_SATELLITE SERVES_SEARCH_WINDOW SOILGRIDS_DEPTH -->
 
