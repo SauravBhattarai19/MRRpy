@@ -57,7 +57,7 @@ _ENUM_CHOICES = {
     "OPENMETEO_SOURCE":      ["auto", "forecast", "historical", "historical_forecast",
                               "single_run"],
     "RUNOFF_SOURCE":         ["none", "coefficient", "raster", "scs_cn", "physical"],
-    "RUNOFF_CN_SOURCE":      ["scalar", "gee", "raster"],
+    "RUNOFF_CN_SOURCE":      ["scalar", "gee", "raster", "smap"],
     "RUNOFF_CN_AMC":         ["i", "ii", "iii"],
     "ROUTING_SCHEME":        ["kinematic", "diffusive", "muskingum", "dynamic", "diffusive_implicit"],
     "DELINEATION_ENGINE":    ["pysheds", "pyflwdir"],
@@ -328,6 +328,8 @@ class Config:
     #              2019) via Earth Engine; RUNOFF_CN_AMC picks the variant
     #              (i=Dry, ii=Average, iii=Wet). Needs GEE_PROJECT.
     #   'raster' – read a user-supplied CN GeoTIFF from RUNOFF_CN_PATH
+    #   'smap'   – storage S = RUNOFF_CN_SMAP_FACTOR × SMAP soil deficit at
+    #              EVENT_START_UTC; paved fraction from IMPERVIOUS_SOURCE
     RUNOFF_CN_SOURCE: str = "gee"
     # Antecedent Moisture Condition: 'i' dry | 'ii' normal | 'iii' wet. For the
     # 'gee' source this selects the GCN250 image; for 'scalar'/'raster' (taken as
@@ -336,6 +338,7 @@ class Config:
     RUNOFF_CN: float = 75.0          # scalar CN / nodata fill for the raster source
     RUNOFF_CN_PATH: str = ""         # CN GeoTIFF (RUNOFF_CN_SOURCE='raster')
     RUNOFF_SCS_Ia_FACTOR: float = 0.2
+    RUNOFF_CN_SMAP_FACTOR: float = 1.0   # S = this × SMAP deficit (RUNOFF_CN_SOURCE='smap')
 
     # ═════════════════════════════════════════════════════════════════════════
     # 5.  PHYSICAL RUNOFF MECHANISMS  (used when RUNOFF_SOURCE='physical')
@@ -984,6 +987,20 @@ class Config:
                     "raster from Earth Engine but GEE_PROJECT is not set. Set "
                     "GEE_PROJECT, or use RUNOFF_CN_SOURCE='scalar'/'raster'."
                 )
+        if self.RUNOFF_SOURCE == "scs_cn" and self.RUNOFF_CN_SOURCE == "smap":
+            if not (self.GEE_PROJECT or os.environ.get("GEE_PROJECT")):
+                errors.append(
+                    "RUNOFF_CN_SOURCE='smap' reads SMAP soil moisture from Earth "
+                    "Engine but GEE_PROJECT is not set."
+                )
+            if not self.EVENT_START_UTC:
+                errors.append(
+                    "RUNOFF_CN_SOURCE='smap' needs EVENT_START_UTC: the soil "
+                    "moisture is read for the storm start."
+                )
+            if not self.RUNOFF_CN_SMAP_FACTOR > 0:
+                errors.append(f"RUNOFF_CN_SMAP_FACTOR must be > 0 "
+                              f"(got {self.RUNOFF_CN_SMAP_FACTOR})")
         if self.RUNOFF_SOURCE == "scs_cn" and self.RUNOFF_CN_SOURCE == "raster":
             if not self.RUNOFF_CN_PATH:
                 errors.append(
