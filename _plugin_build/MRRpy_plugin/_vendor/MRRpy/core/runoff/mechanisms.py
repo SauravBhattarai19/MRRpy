@@ -155,12 +155,16 @@ class InfiltrationExcessMechanism(RunoffMechanism):
                                    zr_default, _lc_src), 1e-3)
 
         # Δθ₀ = initial moisture deficit per cell.
-        #   deficit raster: Δθ₀ = deficit / Z_r ; fallback: SD_max / mean(Z_r).
+        #   SMAP: Δθ₀ = porosity·(1 − wetness), read directly ;
+        #   SERVES deficit raster: Δθ₀ = deficit / Z_r ; fallback: SD_max / mean(Z_r).
         _fallback = float(SD_max_initial) / float(zr_np.mean())
         dtheta0_np = None
+        dtheta0_raster = params.get('dtheta0_raster')
         deficit_raster = params.get('deficit_raster')
-        if deficit_raster:
-            dem_path = getattr(cfg, 'ROUTING_DEM_PATH', '') or cfg.DEM_PATH
+        dem_path = getattr(cfg, 'ROUTING_DEM_PATH', '') or cfg.DEM_PATH
+        if dtheta0_raster:
+            dtheta0_np = raster_to_grid(dtheta0_raster, dem_path, s_rows, s_cols)
+        elif deficit_raster:
             # Reproject onto the routing grid; uncovered/nodata → NaN → fallback.
             dfc = raster_to_grid(deficit_raster, dem_path, s_rows, s_cols)
             with np.errstate(invalid='ignore', divide='ignore'):

@@ -265,9 +265,11 @@ _PHYSICAL = ("RUNOFF_SOURCE", In("physical"))
 _SAT = (_PHYSICAL, ("RUNOFF_MECHANISMS", Has("saturation_excess")))
 _INF = (_PHYSICAL, ("RUNOFF_MECHANISMS", Has("infiltration_excess")))
 _IMP = (_PHYSICAL, ("RUNOFF_MECHANISMS", Has("impervious")))
-_SD_GEE = ("VSA_SD_SOURCE", In("gee"))
+_SD_GEE = ("VSA_SD_SOURCE", In("gee", "smap"))          # soil from satellite data
+_SD_SERVES = ("VSA_SD_SOURCE", In("gee"))
 _SOIL = (_SAT, _INF)                                    # use as when_any
 _SOIL_GEE = (_SAT + (_SD_GEE,), _INF + (_SD_GEE,))      # use as when_any
+_SOIL_SERVES = (_SAT + (_SD_SERVES,), _INF + (_SD_SERVES,))
 _IMERG = ("PRECIP_METHOD", In("imerg_thiessen", "imerg_idw"))
 _OPENMETEO = ("PRECIP_METHOD", In("openmeteo_thiessen", "openmeteo_idw"))
 _DATED_RAIN = ("PRECIP_METHOD", In("imerg_thiessen", "imerg_idw",          # need a storm date
@@ -672,10 +674,11 @@ PARAMS = [
       choice_labels={
           "manual": "manual — the values typed below",
           "gee": "gee — SERVES satellite soil moisture + SoilGrids (Earth Engine; needs the storm date)",
+          "smap": "smap — NASA SMAP soil moisture at the storm start (Earth Engine; storms from April 2015)",
       }),
     P("VSA_SD_MAX_INITIAL", "runoff", "Root-zone depth (soil storage)",
       "Depth of soil that can hold water before it saturates. Replaced by "
-      "satellite estimates when soil storage comes from SERVES.", "float",
+      "satellite estimates when soil storage comes from SERVES or SMAP.", "float",
       unit="m", min=0, min_exclusive=True, when_any=_SOIL, example=0.3),
     P("VSA_PHI", "runoff", "Drainable porosity",
       "Share of the soil volume that can drain (0 to 1).", "float",
@@ -713,12 +716,12 @@ PARAMS = [
       when_any=_SOIL_GEE, example="deficit.tif"),
     P("SERVES_SATELLITE", "runoff", "Satellite for soil moisture (SERVES)",
       "Which satellite's land-surface data SERVES uses.", "choice",
-      level="advanced", when_any=_SOIL_GEE,
+      level="advanced", when_any=_SOIL_SERVES,
       choice_labels={"landsat": "landsat — 30 m", "sentinel2": "sentinel2 — 10–20 m",
                      "modis": "modis — 500 m, daily"}),
     P("SERVES_SEARCH_WINDOW", "runoff", "Look back for a clear image",
       "How many days before the storm to search for a usable image.", "int",
-      unit="days", level="advanced", min=1, when_any=_SOIL_GEE, example=45),
+      unit="days", level="advanced", min=1, when_any=_SOIL_SERVES, example=45),
     P("SOILGRIDS_DEPTH", "runoff", "SoilGrids depth",
       "Which soil layer to read from SoilGrids.", "choice", level="advanced",
       when_any=_SOIL_GEE + (_INF + (("GA_SUCTION_SOURCE", In("texture")),),),
@@ -1888,6 +1891,8 @@ def earth_engine_triggers(values):
         use("GCN250 curve numbers", True, "RUNOFF_CN_SOURCE")
     if (sat or inf) and v.get("VSA_SD_SOURCE") == "gee":
         use("SERVES soil-moisture deficit", True, "VSA_SD_SOURCE")
+    if (sat or inf) and v.get("VSA_SD_SOURCE") == "smap":
+        use("SMAP soil moisture", True, "VSA_SD_SOURCE")
     if inf and v.get("GA_KSAT_SOURCE") == "gee":
         use("HiHydroSoil infiltration map", True, "GA_KSAT_SOURCE")
     if inf and v.get("GA_SUCTION_SOURCE") == "texture":

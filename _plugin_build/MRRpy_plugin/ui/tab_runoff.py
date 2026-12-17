@@ -54,6 +54,7 @@ class TabRunoff(QWidget):
     ]
 
     _SD_REDUCERS = ["mean", "max", "divide"]
+    _SD_SOURCES = ["manual", "gee", "smap"]
     _SATELLITES = ["landsat", "sentinel2", "modis"]
     _SOILGRIDS_DEPTHS = ["b0", "b10", "b30", "b60", "b100", "b200"]
     _SUCTION_SOURCES = ["scalar", "texture"]
@@ -263,15 +264,17 @@ class TabRunoff(QWidget):
         self._sd_source.addItems([
             "Manual (use SD_max & phi above)",
             "GEE / SERVES (satellite deficit + SoilGrids porosity + LULC/LCZ depth)",
+            "GEE / SMAP (NASA root-zone soil moisture at the storm start; from April 2015)",
         ])
-        self._sd_source.setToolTip("GEE/SERVES needs an Earth Engine project and the event start\n"
-                                   "date (set on the Precipitation tab).")
+        self._sd_source.setToolTip("SERVES and SMAP need an Earth Engine project and the event\n"
+                                   "start (set on the Precipitation tab). SMAP gives the soil\n"
+                                   "wetness of the last 3 hours before the storm, ~9 km grid.")
         form_sd.addRow("SD source:", self._sd_source)
         v.addWidget(self._grp_sd)
 
-        # SERVES sub-options (shown only when SD source = GEE)
-        self._grp_serves = QGroupBox("SERVES / SoilGrids Options")
-        form_serves = QFormLayout(self._grp_serves)
+        # Satellite-soil sub-options (shown when SD source = SERVES or SMAP)
+        self._grp_serves = QGroupBox("SERVES / SMAP / SoilGrids Options")
+        form_serves = self._serves_form = QFormLayout(self._grp_serves)
         self._sd_reducer = QComboBox()
         self._sd_reducer.addItems([
             "mean — zone-average deficit (robust)",
@@ -390,12 +393,17 @@ class TabRunoff(QWidget):
         # Saturation-excess: show the VSA sandbox parameters + SD source.
         sat = self._chk_sat.isChecked()
         self._grp_core.setVisible(sat)
-        self._grp_sd.setVisible(sat)
-        gee_sd = sat and self._sd_source.currentIndex() == 1
+        # The soil source also sets the Green-Ampt starting deficit.
+        soil = sat or self._chk_infil.isChecked()
+        self._grp_sd.setVisible(soil)
+        sd_src = self._SD_SOURCES[self._sd_source.currentIndex()]
+        gee_sd = soil and sd_src in ("gee", "smap")
         if sat:
             _set_row_visible(self._core_form, self._sd_max, not gee_sd)
             _set_row_visible(self._core_form, self._phi, not gee_sd)
         self._grp_serves.setVisible(gee_sd)
+        for w in (self._satellite, self._search_window):     # SERVES only
+            _set_row_visible(self._serves_form, w, sd_src == "gee")
 
         # Infiltration-excess: show the Green-Ampt group.
         infil = self._chk_infil.isChecked()
@@ -435,7 +443,8 @@ class TabRunoff(QWidget):
         if mode != "physical":
             return False
         return bool(
-            (self._chk_sat.isChecked() and self._sd_source.currentIndex() == 1)
+            ((self._chk_sat.isChecked() or self._chk_infil.isChecked())
+             and self._SD_SOURCES[self._sd_source.currentIndex()] in ("gee", "smap"))
             or (self._chk_infil.isChecked()
                 and (self._KSAT_SOURCES[self._ksat_source.currentIndex()] == "gee"
                      or self._SUCTION_SOURCES[self._suction_source.currentIndex()] == "texture"))
@@ -444,9 +453,10 @@ class TabRunoff(QWidget):
         )
 
     def needs_event_date(self) -> bool:
-        """SERVES soil-moisture deficit is queried for the event date."""
-        return (self.get_mode() == "physical" and self._chk_sat.isChecked()
-                and self._sd_source.currentIndex() == 1)
+        """SERVES and SMAP soil moisture are read for the event start."""
+        return (self.get_mode() == "physical"
+                and (self._chk_sat.isChecked() or self._chk_infil.isChecked())
+                and self._SD_SOURCES[self._sd_source.currentIndex()] in ("gee", "smap"))
 
     # ── Public getters ────────────────────────────────────────────────────────
 
@@ -496,7 +506,7 @@ class TabRunoff(QWidget):
         self._per_polygon.setChecked(bool(getattr(cfg, "VSA_PER_POLYGON", True)))
         self._baseflow.setChecked(bool(getattr(cfg, "VSA_BASEFLOW", False)))
 
-        self._sd_source.setCurrentIndex(1 if getattr(cfg, "VSA_SD_SOURCE", "manual") == "gee" else 0)
+        self._sd_source.setCurrentIndex(self._idx(self._SD_SOURCES, getattr(cfg, "VSA_SD_SOURCE", "manual")))
         self._sd_reducer.setCurrentIndex(self._idx(self._SD_REDUCERS, getattr(cfg, "VSA_SD_REDUCER", "mean")))
         self._satellite.setCurrentIndex(self._idx(self._SATELLITES, getattr(cfg, "SERVES_SATELLITE", "landsat")))
         self._search_window.setValue(int(getattr(cfg, "SERVES_SEARCH_WINDOW", 30)))
@@ -541,7 +551,7 @@ class TabRunoff(QWidget):
         cfg.VSA_PER_POLYGON = self._per_polygon.isChecked()
         cfg.VSA_BASEFLOW = self._baseflow.isChecked()
 
-        cfg.VSA_SD_SOURCE = "gee" if self._sd_source.currentIndex() == 1 else "manual"
+        cfg.VSA_SD_SOURCE = self._SD_SOURCES[self._sd_source.currentIndex()]
         cfg.VSA_SD_REDUCER = self._SD_REDUCERS[self._sd_reducer.currentIndex()]
         cfg.SERVES_SATELLITE = self._SATELLITES[self._satellite.currentIndex()]
         cfg.SERVES_SEARCH_WINDOW = self._search_window.value()
