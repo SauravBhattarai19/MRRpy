@@ -287,6 +287,14 @@ def describe_run(cfg):
         out.append(f"Runoff: fixed runoff fractions from {v['RUNOFF_COEFFICIENT_PATH'] or '(raster not set)'}.")
     elif r == "raster":
         out.append(f"Runoff: runoff maps listed in {v['RUNOFF_RASTER_MANIFEST'] or '(list not set)'}.")
+    elif r == "scs_cn" and v["RUNOFF_CN_SOURCE"] == "smap":
+        imp = v["IMPERVIOUS_SOURCE"]
+        paved = ("no paved areas" if imp == "none" else
+                 f"paved areas from {v['IMPERVIOUS_RASTER_PATH'] or '(raster not set)'}"
+                 if imp == "raster" else f"paved areas from the {imp} map")
+        out.append(f"Runoff: SCS curve number with the soil's storage = "
+                   f"{_fmt(v['RUNOFF_CN_SMAP_FACTOR'])} × the room left in the soil "
+                   f"at the storm start (NASA SMAP); {paved}.")
     elif r == "scs_cn":
         src = {"scalar": f"CN {_fmt(v['RUNOFF_CN'])} everywhere",
                "gee": "the GCN250 global map",

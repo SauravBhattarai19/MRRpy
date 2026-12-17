@@ -111,8 +111,30 @@ CN 75 becomes 57 dry and 88 wet, and the runoff changes by a lot (see
   as `cn_gcn250_amc<i|ii|iii>.tif` in the results folder. This is the default
   source, so `scs_cn` needs an Earth Engine sign-in unless you choose `scalar` or
   `raster`.
+- `smap`: no curve number at all. The soil's storage $S$ is the room left in
+  the soil at the storm start, from SMAP (see [4.6.5](#465-soil-from-satellite-data)):
 
-<!-- settings: RUNOFF_CN_SOURCE RUNOFF_CN_AMC RUNOFF_CN RUNOFF_CN_PATH RUNOFF_SCS_Ia_FACTOR -->
+$$
+S = c \cdot \phi_{total}\,(1 - W)\,Z_r
+$$
+
+  $W$ is SMAP's root-zone wetness at `EVENT_START_UTC`, $\phi_{total}$ the local
+  porosity, $Z_r$ the root depth of the land cover, and $c$ is
+  `RUNOFF_CN_SMAP_FACTOR`. This follows Michel et al. (2005): $S$ is the soil's
+  capacity minus the water already in it. So the same land gives a large $S$
+  before a storm on dry soil and a small one on wet soil, and the AMC is not
+  used. Paved cells (`IMPERVIOUS_SOURCE`) shed all their rain; the curve applies
+  to the rest of each cell. Without SMAP (no sign-in, or a storm before April
+  2015) MRRpy says so and uses `RUNOFF_CN`.
+
+  In the dense-gauge test basins, $c$ was fitted on 3 floods per basin
+  (Sugar Creek, NC: 1.25; South River, GA: 0.75) and checked on 3 others. The
+  flood volumes of those 6 floods were within 15 % of the gauges, against
+  6–69 % for Green-Ampt with a SERVES start. In the gauge records, the soil's
+  share of the runoff grew from about 0 mm in the driest floods to 21–27 mm in
+  the wettest, in the order of SMAP's wetness.
+
+<!-- settings: RUNOFF_CN_SOURCE RUNOFF_CN_AMC RUNOFF_CN RUNOFF_CN_PATH RUNOFF_SCS_Ia_FACTOR RUNOFF_CN_SMAP_FACTOR -->
 
 ## 4.6 Physical runoff
 

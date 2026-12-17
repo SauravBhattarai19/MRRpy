@@ -275,7 +275,7 @@ def _smap_soil_cache_ok(path, dem_path, tags):
         return False
 
 
-def _resolve_smap(cfg, manual):
+def _resolve_smap(cfg, manual, fallback_note=None):
     """
     ``VSA_SD_SOURCE='smap'``: starting deficit from NASA SMAP root-zone soil
     moisture at ``EVENT_START_UTC`` (see ``smap_start_fields``). Writes
@@ -286,8 +286,9 @@ def _resolve_smap(cfg, manual):
     import pandas as pd
 
     def _fallback(why):
-        print(f"  [WARN] {why}; using the typed soil storage "
-              f"(VSA_SD_MAX_INITIAL={manual['sd_max']:g} m).")
+        note = fallback_note or (f"using the typed soil storage "
+                                 f"(VSA_SD_MAX_INITIAL={manual['sd_max']:g} m)")
+        print(f"  [WARN] {why}; {note}.")
         return manual
 
     evt = getattr(cfg, 'EVENT_START_UTC', None)

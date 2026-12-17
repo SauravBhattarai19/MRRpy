@@ -192,8 +192,8 @@ def test_storm_date_is_shared_with_the_soil_step():
     a linked copy of that question appears in the soil branch."""
     f = ConfigForm(map=False)
     f.set_values(RUNOFF_SOURCE="physical", VSA_SD_SOURCE="gee")
-    proxy = next(x for x in f.proxies if x.p.name == "EVENT_START_UTC")
-    assert id(proxy.field.box) in _ids(f._nodes["VSA_SD_SOURCE"])
+    proxy = next(x for x in f.proxies if x.p.name == "EVENT_START_UTC"
+                 and id(x.field.box) in _ids(f._nodes["VSA_SD_SOURCE"]))
     assert _shown(proxy.field) and not _shown(f.fields["EVENT_START_UTC"])  # uniform rain
     proxy.field.text.value = "2024-07-01 06:00"
     assert f.config.EVENT_START_UTC == "2024-07-01 06:00"
@@ -651,18 +651,35 @@ def test_show_results_explains_missing_or_unfinished(tmp_path):
     assert f.run_state == "failed"
 
 
+def test_storm_date_is_shared_with_the_smap_curve_number():
+    f = ConfigForm(map=False)
+    f.set_values(RUNOFF_SOURCE="scs_cn", RUNOFF_CN_SOURCE="smap")
+    proxy = next(x for x in f.proxies if x.p.name == "EVENT_START_UTC"
+                 and id(x.field.box) in _ids(f._nodes["RUNOFF_CN_SOURCE"]))
+    assert _shown(proxy.field)
+    assert _shown(f.fields["RUNOFF_CN_SMAP_FACTOR"]) and not _shown(f.fields["RUNOFF_CN_AMC"])
+
+    def copy(name):                         # the linked copy in the curve-number branch
+        return next(x for x in f.proxies if x.p.name == name
+                    and id(x.field.box) in _ids(f._nodes["RUNOFF_CN_SOURCE"]))
+    assert _shown(copy("IMPERVIOUS_SOURCE").field)
+    assert not _shown(copy("IMPERVIOUS_RASTER_PATH").field)
+    f.set_values(IMPERVIOUS_SOURCE="raster")
+    assert _shown(copy("IMPERVIOUS_RASTER_PATH").field)
+
+
 def test_form_stays_light():
     """Every widget is a model the browser must rebuild before the form shows
     (slow in VS Code).  Shared layouts/styles keep the count down; this guards
     against it creeping back up (it was 2,214 before sharing; 1,308 with the
-    SFINCS settings)."""
+    SFINCS settings; 1,328 with the SMAP curve number)."""
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
         before = set(W.Widget.widgets)
         ConfigForm(map=False)
         created = len(set(W.Widget.widgets) - before)
-    assert created < 1320, created
+    assert created < 1340, created
 
 
 def test_results_list_warnings_from_the_log(tmp_path):
