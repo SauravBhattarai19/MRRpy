@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-17
 
+### Added
 - **Starting soil moisture from SMAP.** `VSA_SD_SOURCE: smap` reads NASA's SMAP
   root-zone soil wetness for the last 3 hours before the storm (9 km grid, from
   April 2015, through Earth Engine). MRRpy interpolates it onto the routing grid

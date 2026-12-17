@@ -2,7 +2,7 @@
 name=MRRpy_plugin
 qgisMinimumVersion=3.16
 description=QGIS interface to MRRpy, a distributed rainfall–runoff and flood-routing model: DEM preprocessing and watershed delineation, gauge or IMERG satellite rainfall, physical (VSA saturation-excess / Green-Ampt / impervious) or SCS-CN runoff, and kinematic, diffusive, Muskingum–Cunge, dynamic or semi-implicit diffusive routing, with optional GPU (CuPy/CUDA) acceleration.
-version=4.1.2
+version=4.2.0
 author=ORISE / Saurav Bhattarai
 email=saurav.bhattarai.1999@gmail.com
 
@@ -11,7 +11,7 @@ about=MRRpy_plugin runs the MRRpy model directly inside QGIS. It supports:
   - Precipitation: uniform, Thiessen, IDW, NASA GPM IMERG V07 satellite (Thiessen/IDW) via Google Earth Engine, Open-Meteo weather models, and your own rain maps (NetCDF or GeoTIFF), with an optional rain/snow elevation partition
   - Flood depth and extent maps: HAND, MRRpy's 2D flood simulation, or the SFINCS program
   - Runoff: none, runoff coefficient, pre-computed raster, SCS-CN (scalar / GCN250 / raster), and physical composable mechanisms (VSA-OPM saturation-excess, Green-Ampt infiltration-excess, urban impervious)
-  - Optional SERVES soil-moisture deficit, SoilGrids texture, HiHydroSoil Ksat and ESA WorldCover / WUDAPT LCZ land cover via Earth Engine
+  - Optional SERVES or NASA SMAP soil-moisture deficit, SoilGrids texture, HiHydroSoil Ksat and ESA WorldCover / WUDAPT LCZ land cover via Earth Engine
   - Five routing schemes: kinematic, diffusive, Muskingum–Cunge, dynamic (local-inertial) and semi-implicit diffusive, with confined channels and adaptive time-stepping
   - Load / save YAML, JSON or config.py files interchangeable with the MRRpy command-line tool
   - Optional GPU acceleration via CuPy/CUDA (falls back to CPU automatically)
@@ -30,7 +30,9 @@ deprecated=False
 server=False
 hasProcessingProvider=yes
 
-changelog=4.1.2
+changelog=4.2.0
+  - Tracks the MRRpy 1.2.0 core: soil moisture at the storm start from NASA SMAP, as the starting soil (VSA_SD_SOURCE smap, on the Runoff tab's soil source) and as the storage of the curve number (CN source smap, with its storage factor and paved areas)
+  4.1.2
   - Tracks the MRRpy 1.1.2 core: a runoff method registered from your own Python code can be chosen by name in the Python API; the plugin itself is unchanged and lists the built-in methods
   4.1.1
   - Tracks the MRRpy 1.1.1 core: SFINCS flood maps in steep rivers no longer come out too deep (SFINCS's speed limit is now its default, 10 m/s)

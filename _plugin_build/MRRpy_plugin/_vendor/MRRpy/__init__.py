@@ -44,7 +44,7 @@ stage fetch one automatically (requires ``pip install MRRpy[gee]`` +
 authentication).
 """
 
-__version__ = "1.1.2"
+__version__ = "1.2.0"
 
 from .config import Config, OpmConfig
 from .pipeline import run_pipeline, DEFAULT_STAGES
