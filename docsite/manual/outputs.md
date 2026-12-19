@@ -109,7 +109,7 @@ flowing in:
 The river cells take the routed channel's roughness, and so does every cell
 within half the routed channel width of them: on a map finer than the river,
 such as 1 m lidar, the channel is many cells wide. The land beyond keeps its
-own roughness, and the ground is not changed. (Up to MRRpy 1.2.0 only the
+own roughness, and the ground is not changed. (Before MRRpy 1.2.0 only the
 one-cell river line had the channel's roughness. Where a land-cover map shows
 trees over a creek, the rest of the channel had the roughness of a forest
 floor. On 2.5 m lidar of Little Sugar Creek in Pineville, North Carolina, the
