@@ -106,6 +106,16 @@ flowing in:
 3. MRRpy picks the period around the largest flood entering the area and fills
    the rivers with the flow at its start first.
 
+The river cells take the routed channel's roughness, and so does every cell
+within half the routed channel width of them: on a map finer than the river,
+such as 1 m lidar, the channel is many cells wide. The land beyond keeps its
+own roughness, and the ground is not changed. (Up to MRRpy 1.2.0 only the
+one-cell river line had the channel's roughness. Where a land-cover map shows
+trees over a creek, the rest of the channel had the roughness of a forest
+floor. On 2.5 m lidar of Little Sugar Creek in Pineville, North Carolina, the
+water of `2d` stood 2.2 m higher than with the channel's roughness across the
+channel's width, and that of `sfincs` 0.9 m higher.)
+
 In tests against measured flood levels (high-water marks at Montpelier,
 Vermont, July 2023; a river gauge on the Pearl River at Jackson, Mississippi,
 February 2020) and satellite flood traces (Nakhu and Bagmati, Kathmandu,
@@ -120,8 +130,13 @@ times longer on a laptop. Use it for the town or valley you care about; [Example
 Deltares that you install yourself; it is not part of MRRpy. MRRpy builds the
 same area as `2d` (the ground as it is, the roughness, the rivers flowing in, the
 local inflow and the edges the water leaves by), writes SFINCS's input files,
-runs the program and reads its water levels back into the same maps. It is fast
-for two reasons:
+runs the program and reads its water levels back into the same maps. One
+difference: SFINCS lets the water leave those edges freely, where `2d` lets it
+leave at the depth of a steady flow down the slope. SFINCS's water therefore
+falls over the last few hundred metres before the downstream edge (1.2 m lower
+than `2d` over the last 500 m of Little Sugar Creek, 0.2 m lower above that,
+both on 2.5 m cells). Let the area reach past the place you care about. It is
+fast for two reasons:
 
 * **Larger cells that remember the fine ground.** SFINCS computes on cells
   `SFINCS_CELL_SIZE_M` wide (by default 2 map cells: 20 m on a 10 m map) and

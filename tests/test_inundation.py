@@ -515,6 +515,37 @@ def test_2d_area_with_a_river_flowing_in(valley2d):
     assert any("2D simulation" in m for m in logs)
 
 
+def test_2d_channel_roughness_spans_the_channel_width(valley):
+    """On a map finer than the river, the channel is several cells wide: every
+    cell within half the routed channel width of the river line takes the
+    channel's n, the land beyond keeps its own, and the ground is not changed."""
+    from MRRpy.core.inundation.finegrid import fine_flood_grid
+    from MRRpy.core.inundation.model2d import Box
+    from MRRpy.core.inundation.snapshot import load_snapshot, snapshot_path
+    from scipy import ndimage
+    tmp, dem, _cfg30, _out = valley
+    dem5 = _valley_dem(str(tmp / "dem5.tif"), factor=6)
+    cfg = _cfg(tmp, dem, "kin", INUNDATION_DEM="file", INUNDATION_DEM_PATH=dem5)
+    arrays, meta = load_snapshot(snapshot_path(cfg))
+    grid, _ = fine_flood_grid(cfg, arrays, meta, log=_quiet, cache_dir=str(tmp / "chn"))
+    flow = grid.river & (grid.src >= 0)
+    grid.W = np.where(flow, 24.0, 0.0)                  # a 24 m channel on 5 m cells
+    grid.n_ch = np.where(flow, 0.05, grid.n_ch)
+    grid.n_fp = np.full(grid.n_fp.shape, 0.4)           # trees over the creek
+    box = Box(grid, arrays, meta, None)
+    dist = ndimage.distance_transform_edt(~box.river) * box.dx
+    inside = box.inside
+    assert box.river.any()
+    np.testing.assert_allclose(box.n[box.river & inside], 0.05)
+    assert np.all(box.n[inside & (dist > 0) & (dist <= 12.0)] == 0.05)   # beside the line
+    assert np.all(box.n[inside & (dist > 12.0)] == 0.4)                 # the land
+    assert (inside & (dist > 0) & (dist <= 12.0)).sum() > 2 * (box.river & inside).sum()
+    grid.W = np.zeros_like(grid.W)                      # a channel narrower than a cell
+    box0 = Box(grid, arrays, meta, None)
+    assert np.array_equal(box0.channel & inside, box0.river & inside)
+    np.testing.assert_array_equal(box0.ground, box.ground)
+
+
 def test_2d_needs_the_local_inflow(valley2d):
     """Flood-map data saved without the local inflow → a clear message."""
     import shutil

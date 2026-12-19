@@ -14,8 +14,10 @@ on the real ground:
    (``network.graded_river_bed``); at a diagonal step the lower side cell is
    opened so the river stays connected across cell faces.  Nothing is cut
    below the DEM.
-2. Roughness: the routed channel's Manning's n on the river cells, the land
-   roughness of the routing elsewhere.
+2. Roughness: the routed channel's Manning's n on the river cells and on
+   every cell within half the routed channel width of them (on a map finer
+   than the river the channel is several cells wide), the land roughness of
+   the routing elsewhere.  Only the roughness: the ground stays as it is.
 3. Water in: each river that enters the area brings its routed flow, spread
    over the low cells beside its entry; the land inside the area adds the
    water the routing passed into its rivers there (recorder.py).
@@ -123,18 +125,33 @@ class Box:
         self.z = np.where(self.inside, z2d, np.nanmax(z2d) + 50.0)   # walls outside the DEM
         self.river = to2d(river_all, False)
 
-        # Roughness: the routed channel's n on the river, the land's n elsewhere.
+        # Roughness: the routed channel's n on the river and within half its width
+        # of it (module docstring), the land's n elsewhere.
         flow = g.river & (g.src >= 0)
         pick = flow & inwin if (flow & inwin).any() else flow
         n_river = float(np.median(g.n_ch[pick])) if pick.any() else float(mannings_n)
         n_ch = to2d(np.where(flow, g.n_ch, n_river), n_river)
         n_fp = to2d(g.n_fp, float(mannings_n))
-        self.n = np.where(self.river, n_ch, np.where(np.isfinite(n_fp) & (n_fp > 0), n_fp,
-                                                     float(mannings_n)))
+        n_land = np.where(np.isfinite(n_fp) & (n_fp > 0), n_fp, float(mannings_n))
+        self.channel, near = self._channel(to2d(np.where(flow, g.W, 0.0), 0.0))
+        self.n = np.where(self.channel, n_ch[near] if near is not None else n_ch, n_land)
         self.n = np.where(self.n > 0, self.n, float(mannings_n))
 
         self._sources(arrays, meta, flow, river_all)
         self._outflow(river_all)
+
+    def _channel(self, width):
+        """Cells of the channel: the river cells and every cell whose centre lies
+        within half the routed channel width (*width*, m, on the river cells) of a
+        river cell's centre.  Returns (mask, index of the nearest river cell) —
+        the index as a pair of row and column arrays, or None without a river."""
+        from scipy import ndimage
+        if not self.river.any():
+            return self.river.copy(), None
+        dist, (jr, jc) = ndimage.distance_transform_edt(~self.river, return_indices=True)
+        near = (jr, jc)
+        mask = self.inside & (dist * self.dx <= 0.5 * width[near])
+        return mask | self.river, near
 
     # ── water in ─────────────────────────────────────────────────────────────
     def _sources(self, arrays, meta, flow, river_all):
