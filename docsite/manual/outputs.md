@@ -106,15 +106,18 @@ flowing in:
 3. MRRpy picks the period around the largest flood entering the area and fills
    the rivers with the flow at its start first.
 
-The river cells take the routed channel's roughness, and so does every cell
-within half the routed channel width of them: on a map finer than the river,
-such as 1 m lidar, the channel is many cells wide. The land beyond keeps its
-own roughness, and the ground is not changed. (Before MRRpy 1.2.0 only the
+The river cells take the routed channel's roughness, and so does the rest of
+the channel: every cell within half the routed channel width of them and no
+higher than the river plus the routed bankfull depth. On a 30 m DEM that is the
+river cells alone; on a map finer than the river, such as 1 m lidar, it is the
+channel the ground shows, between its banks, even where the routed width is
+too wide (55 m for Little Sugar Creek, which is 15–20 m wide on the lidar). The
+land beyond keeps its own roughness, and the ground is not changed. (Before MRRpy 1.2.0 only the
 one-cell river line had the channel's roughness. Where a land-cover map shows
 trees over a creek, the rest of the channel had the roughness of a forest
 floor. On 2.5 m lidar of Little Sugar Creek in Pineville, North Carolina, the
-water of `2d` stood 2.2 m higher than with the channel's roughness across the
-channel's width, and that of `sfincs` 0.9 m higher.)
+water of `2d` stood 2.1 m higher at the USGS gauge than with the channel's
+roughness on the whole channel, and that of `sfincs` 0.9 m higher.)
 
 In tests against measured flood levels (high-water marks at Montpelier,
 Vermont, July 2023; a river gauge on the Pearl River at Jackson, Mississippi,
@@ -133,9 +136,10 @@ local inflow and the edges the water leaves by), writes SFINCS's input files,
 runs the program and reads its water levels back into the same maps. One
 difference: SFINCS lets the water leave those edges freely, where `2d` lets it
 leave at the depth of a steady flow down the slope. SFINCS's water therefore
-falls over the last few hundred metres before the downstream edge (1.2 m lower
-than `2d` over the last 500 m of Little Sugar Creek, 0.2 m lower above that,
-both on 2.5 m cells). Let the area reach past the place you care about. It is
+falls over the last few hundred metres before the downstream edge, and stands
+a little lower above them (Little Sugar Creek, both on 2.5 m cells: 1.4 m lower
+than `2d` over the last 500 m, 0.35 m lower above that). Let the area reach
+past the place you care about. It is
 fast for two reasons:
 
 * **Larger cells that remember the fine ground.** SFINCS computes on cells

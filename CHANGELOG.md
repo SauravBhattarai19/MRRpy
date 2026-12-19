@@ -24,11 +24,15 @@
 - **2D and SFINCS flood maps on fine ground stood too high.** On a map finer
   than the river, such as 1 m lidar, the river is many cells wide, but only the
   one-cell river line had the channel's roughness. The rest of the channel took
-  the land's roughness, 0.4 under trees instead of 0.05. Now every cell within
-  half the routed channel width of the river takes the channel's roughness; the
-  ground is not changed. On Little Sugar Creek in Pineville, NC (Nov 2020 flood,
-  2.5 m lidar), the water came down by 2.2 m with `2d` and by 0.9 m with
-  `sfincs`. HAND maps already gave the channel its full width and do not change.
+  the land's roughness, 0.4 under trees instead of 0.05. Now the whole channel
+  takes the channel's roughness: every cell within half the routed channel width
+  of the river and no higher than the river plus the routed bankfull depth (so
+  on a 30 m DEM, the river cells as before). The ground is not changed. On
+  Little Sugar Creek in Pineville, NC (Nov 2020 flood, 2.5 m lidar), the peak
+  water at the USGS gauge went from 2.2 m too high to 0.1 m too high with `2d`,
+  and from 0.7 m too high to 0.25 m too low with `sfincs`; the two now share
+  89 % of the flooded area (79 % before). HAND maps do not change. Flood-map
+  data saved before this version still work, with the width alone.
 
 ## 1.1.2 — 2026-12-13
 

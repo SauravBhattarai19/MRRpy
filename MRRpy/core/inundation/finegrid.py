@@ -374,6 +374,8 @@ def dem_flood_grid(cfg, arrays, meta, dem_path, label, reason, log=print, finer=
                           getattr(cfg, "CHANNEL_SLOPE_REACH_M", 1000.0), s_floor)
     m = np.maximum(src, 0)
     W = np.where(keep, arrays["W"][ri].astype(np.float64)[m], 0.0)
+    D = (np.where(keep, arrays["D"][ri].astype(np.float64)[m], 0.0) if "D" in arrays
+         else np.zeros(W.shape))
     n_ch = np.where(keep, arrays["n_ch"][ri].astype(np.float64)[m], float(cfg.MANNINGS_N))
 
     # Floodplain roughness and the modelled footprint, from the routing grid.
@@ -420,6 +422,6 @@ def dem_flood_grid(cfg, arrays, meta, dem_path, label, reason, log=print, finer=
         label=label, fine=finer, nrows=H, ncols=Wd, transform=ftr, crs=meta["crs"],
         cell_size=cs, rows=rows.astype(np.int64), cols=cols.astype(np.int64), ds=ds,
         order=order, z=z, z_raw=z_raw, dist=dist, area_km2=a_tot, slope_reach=s_reach, n_fp=n_fp,
-        river=drains, W=W, n_ch=n_ch, src=np.where(keep, src, -1), scale=scale_f,
+        river=drains, W=W, D=D, n_ch=n_ch, src=np.where(keep, src, -1), scale=scale_f,
         inside=inside, match=match)
     return grid, reason
