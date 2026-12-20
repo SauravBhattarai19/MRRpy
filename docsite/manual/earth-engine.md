@@ -12,6 +12,8 @@ Engine is needed only for the options that **download global data** for you.
 | `GA_KSAT_SOURCE: gee` | HiHydroSoil v2.0 conductivity | [4.6.2](runoff.md#462-infiltration-excess-greenampt) |
 | `GA_SUCTION_SOURCE: texture` | SoilGrids sand and clay | [4.6.2](runoff.md#462-infiltration-excess-greenampt) |
 | `VSA_SD_SOURCE: gee` | SERVES soil moisture, SoilGrids, HiHydroSoil, WorldCover | [4.6.5](runoff.md#465-soil-from-satellite-data) |
+| `VSA_SD_SOURCE: smap` | NASA SMAP Level-4 soil moisture, SoilGrids, HiHydroSoil, WorldCover | [4.6.5](runoff.md#465-soil-from-satellite-data) |
+| `RUNOFF_CN_SOURCE: smap` | NASA SMAP Level-4 soil moisture, SoilGrids, HiHydroSoil, WorldCover | [4.5](runoff.md#45-scs-curve-number) |
 | `MANNINGS_N_SOURCE: lulc` / `lcz` | ESA WorldCover / WUDAPT LCZ | [5.4.1](roughness.md#541-roughness-of-the-ground) |
 | `CHANNEL_QBF_M3S` empty (automatic) | HydroATLAS; without Earth Engine it falls back to drainage area | [5.5.3](channels.md#553-channel-size) |
 

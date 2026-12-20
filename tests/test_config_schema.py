@@ -525,7 +525,7 @@ def test_tree_examples():
     assert S.parent_of("VSA_SD_SOURCE") == ("RUNOFF_MECHANISMS", None)     # shared by two boxes
     assert S.parent_of("CHANNEL_QBF_AREA_KM2") == ("CHANNEL_QBF_M3S", None)
     assert S.parent_of("ROUTING_SCHEME") is None
-    assert [n for n, _g in S.extra_parents("EVENT_START_UTC")] == ["VSA_SD_SOURCE"]
+    assert [n for n, _g in S.extra_parents("EVENT_START_UTC")] == ["RUNOFF_CN_SOURCE", "VSA_SD_SOURCE"]
 
 
 def test_earth_engine_triggers_name_their_setting():

@@ -65,6 +65,7 @@ def build_snapshot(cfg, grid_data):
 
     width = cpu("width_1d").astype(np.float64)
     W = np.where(chan, width, 0.0)                     # channel narrower than the cell
+    D = np.where(chan, _bank_depth(cfg, grid_data, chan), 0.0)   # 0: not known
 
     z_raw = _original_dem(cfg, grid_data, z)
 
@@ -85,8 +86,23 @@ def build_snapshot(cfg, grid_data):
         ds=ds, z=z, z_raw=z_raw, dist=dist.astype(np.float32), area_km2=fa * cell_area / 1e6,
         slope_reach=s_reach.astype(np.float32), n_fp=n_fp.astype(np.float32),
         n_ch=n_1d.astype(np.float32), river=river, W=W.astype(np.float32),
+        D=D.astype(np.float32),
     )
     return arrays, meta
+
+
+def _bank_depth(cfg, grid_data, chan):
+    """The routed channel's bankfull depth [m] per cell: the sub-grid channel's
+    (``bank_1d``), or from the bankfull geometry when that is off; 0 where it is
+    not known (CHANNEL_GEOMETRY 'order' without a depth table)."""
+    bank = grid_data.get("bank_1d")
+    if bank is not None:
+        return gpu_utils.to_cpu(bank).astype(np.float64)
+    from ..routing.surface import DEFAULT_CHANNEL_GEOMETRY, channel_dimensions
+    mode = str(getattr(cfg, "CHANNEL_GEOMETRY", DEFAULT_CHANNEL_GEOMETRY)).lower()
+    if mode in ("area", "discharge") and chan.any():
+        return np.asarray(gpu_utils.to_cpu(channel_dimensions(cfg, grid_data, chan)[1]), dtype=np.float64)
+    return np.zeros(chan.shape)
 
 
 def original_dem(output_dir, nrows, ncols, transform, s_rows, s_cols, z):

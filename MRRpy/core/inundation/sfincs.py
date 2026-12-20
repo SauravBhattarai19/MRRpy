@@ -6,6 +6,14 @@ The same 2D flood simulation as ``INUNDATION_METHOD: 2d`` (model2d.py): the same
 area, ground as it is, roughness, rivers flowing in, local inflow and outflow
 edges (``model2d.Box``), but the water is moved by SFINCS (Deltares; Leijnse
 et al. 2021, van Ormondt et al. 2025), a separate program the user installs.
+One difference: at the outflow edges SFINCS lets the water out freely (its
+outflow cells hold the water outside at their lowest ground), where the 2D
+method lets it out at normal depth.  SFINCS's water therefore falls over the
+last few hundred metres before a downstream edge.  Little Sugar Creek, Nov 2020,
+both on the same 2.5 m cells: SFINCS 0.35 m below the 2D method along the
+creek, 1.4 m below over the last 500 m.  With the 2D method given SFINCS's
+edges (in a test with the channel's roughness over the whole routed width), the
+two agreed within 0.05 m (TestCases/mrms_flagship/scripts/fig5_check.py).
 SFINCS is fast for two reasons:
 
 * **Subgrid cells.**  It computes on cells larger than the map

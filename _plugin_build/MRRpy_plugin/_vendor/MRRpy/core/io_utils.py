@@ -18,7 +18,7 @@ import rasterio
 # 7.  Raster alignment
 # ---------------------------------------------------------------------------
 
-def align_raster_to_dem(src_path, dem_path, resampling='nearest', fill=0.0):
+def align_raster_to_dem(src_path, dem_path, resampling='nearest', fill=0.0, band=1):
     """
     Reproject/resample *src_path* onto the routing DEM grid — matching its CRS,
     transform, height and width — so any GDAL-readable raster in any projection,
@@ -28,7 +28,8 @@ def align_raster_to_dem(src_path, dem_path, resampling='nearest', fill=0.0):
     nodata value, are set to *fill* (default 0) rather than left uninitialised.
     If the source declares no CRS it is assumed to already be in the DEM's CRS.
 
-    Returns a 2-D numpy array with the same (height, width) as the DEM.
+    Returns a 2-D numpy array with the same (height, width) as the DEM
+    (from band *band* of the source).
     """
     from rasterio.warp import reproject, Resampling
 
@@ -44,7 +45,7 @@ def align_raster_to_dem(src_path, dem_path, resampling='nearest', fill=0.0):
 
     with rasterio.open(src_path) as src:
         # A NaN fill needs a float destination even if the source is integer.
-        out_dtype = src.dtypes[0]
+        out_dtype = src.dtypes[band - 1]
         try:
             if np.isnan(fill):
                 out_dtype = 'float64'
@@ -52,7 +53,7 @@ def align_raster_to_dem(src_path, dem_path, resampling='nearest', fill=0.0):
             pass
         dst_array = np.full(dst_shape, fill, dtype=out_dtype)
         reproject(
-            source=rasterio.band(src, 1),
+            source=rasterio.band(src, band),
             destination=dst_array,
             src_transform=src.transform,
             src_crs=src.crs or dst_crs,

@@ -43,8 +43,9 @@ class FloodGrid:
     (rows, cols), downstream index ``ds`` and a downstream-first ``order``,
     elevation never rising downstream ``z`` (slopes) and original elevation
     ``z_raw`` (heights), flow length ``dist``, drainage area ``area_km2``, reach
-    slope, floodplain n, river flag, and on river cells the channel width and
-    roughness (W, n_ch) and where the discharge comes from: routed river ``src``
+    slope, floodplain n, river flag, and on river cells the channel width,
+    bankfull depth and roughness (W, D, n_ch; D = 0 where not known, as in
+    flood-map data saved before MRRpy 1.2.0) and where the discharge comes from: routed river ``src``
     (index into the run's river cells) times ``scale`` (drainage-area ratio).
     ``inside`` marks the cells the maps are written for.
     """
@@ -78,6 +79,7 @@ def routing_flood_grid(arrays, meta):
         slope_reach=arrays["slope_reach"].astype(np.float64),
         n_fp=arrays["n_fp"].astype(np.float64), river=river,
         W=arrays["W"].astype(np.float64),
+        D=arrays["D"].astype(np.float64) if "D" in arrays else np.zeros(n),
         n_ch=arrays["n_ch"].astype(np.float64), src=src, scale=np.ones(n),
         inside=np.ones(n, dtype=bool), match=None)
 

@@ -2,9 +2,10 @@
 """
 soil.py — OPM soil-parameter resolution (SD_max, phi, K_sat, suction).
 
-Resolves the saturation-deficit / porosity parameters either from the manual
-config values or from the SERVES/SoilGrids rasters (via vsa_opm.gee), plus the
-Rawls (1983) Green-Ampt suction lookup by USDA texture class.
+Resolves the saturation-deficit / porosity parameters from the manual config
+values, from the SERVES/SoilGrids rasters, or from SMAP root-zone soil moisture
+(both via MRRpy.gee), plus the Rawls (1983) Green-Ampt suction lookup by USDA
+texture class.
 """
 
 import os
@@ -39,6 +40,8 @@ def resolve_sd_params(cfg, cell_size):
         'deficit_raster': None,
     }
 
+    if sd_source == 'smap':
+        return _resolve_smap(cfg, _manual_params)
     if sd_source != 'gee':
         return _manual_params
 
@@ -158,6 +161,226 @@ def resolve_sd_params(cfg, cell_size):
         'sd_max_per_polygon': None,   # resolved per-zone from the raster instead
         'ksat_ms': ksat_ms,
         'deficit_raster': deficit_raster,
+    }
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# SMAP root-zone soil moisture → starting deficit on the routing grid
+# ═════════════════════════════════════════════════════════════════════════════
+def _fill_nearest(arr, valid):
+    """Give every invalid cell the value of the nearest valid cell (None if
+    no cell is valid)."""
+    if valid.all():
+        return arr
+    if not valid.any():
+        return None
+    from scipy.ndimage import distance_transform_edt
+    idx = distance_transform_edt(~valid, return_distances=False,
+                                 return_indices=True)
+    return arr[tuple(idx)]
+
+
+def smap_start_fields(wetness_path, soil_path, dem_path):
+    """
+    Move SMAP root-zone wetness onto the routing grid and turn it into the
+    starting soil deficit of the local soil.
+
+    1. **Interpolate, don't copy pixels.** Wetness W (soil water as a share of
+       the pore space) is interpolated bilinearly between SMAP pixel centres
+       (~9–11 km apart), so the field has no steps at SMAP pixel edges. SMAP
+       pixels with no value (open water) are left out of the interpolation;
+       a routing cell that still has no value takes the nearest one.
+    2. **Carry over the wetness, not the water content.** SMAP's land model has
+       its own soil, usually more porous than the local soil map. W is a
+       degree of saturation, so it transfers between the two soils:
+       θ = W·φ and the deficit per unit volume Δθ₀ = φ·(1 − W), with φ the
+       local porosity (HiHydroSoil v2.0).
+    3. **Deficit as a depth**: deficit [m] = Δθ₀·Z_r, Z_r the root-zone depth
+       of the cell's land cover (the same quantity the SERVES map gives).
+
+    *wetness_path*: SMAP grid, band 1 wetness (0–1). *soil_path*: routing
+    grid, bands porosity, field capacity, root-zone depth [m]. Gaps in the
+    soil bands take the nearest valid cell: SoilGrids, and HiHydroSoil built
+    from it, leave out built-up areas (42 % of the South River basin near
+    Atlanta), and the pervious ground there is closest to the soil around it
+    (the pavement itself is the impervious mechanism's job).
+
+    Returns a dict of 2-D arrays on the DEM grid (``wetness``, ``porosity``,
+    ``dtheta0``, ``deficit``, ``phi_drain``, ``root_depth``) plus ``basin``
+    (cells with DEM data) and ``filled`` (cells per layer that took the
+    nearest value), or None if a layer has no valid value at all.
+    """
+    from ..io_utils import align_raster_to_dem
+
+    with rasterio.open(dem_path) as dem:
+        z = dem.read(1).astype(np.float64)
+        nod = dem.nodata
+    basin = np.isfinite(z)
+    if nod is not None:
+        basin &= z != nod
+
+    wet = align_raster_to_dem(wetness_path, dem_path, resampling='bilinear',
+                              fill=np.nan)
+    soil = [align_raster_to_dem(soil_path, dem_path, resampling='nearest',
+                                fill=np.nan, band=b) for b in (1, 2, 3)]
+    por, fc, zr = soil
+
+    ok_w = np.isfinite(wet) & (wet >= 0.0) & (wet <= 1.0 + 1e-6)
+    ok_p = np.isfinite(por) & (por > 0.05) & (por < 0.95)
+    ok_f = np.isfinite(fc) & (fc >= 0.0) & (fc < 0.95)
+    ok_z = np.isfinite(zr) & (zr > 0.0)
+    filled = {k: int((~ok & basin).sum())
+              for k, ok in (('wetness', ok_w), ('porosity', ok_p),
+                            ('field_capacity', ok_f), ('root_depth', ok_z))}
+    wet, por, fc, zr = (_fill_nearest(a, ok) for a, ok in
+                        ((wet, ok_w), (por, ok_p), (fc, ok_f), (zr, ok_z)))
+    if any(a is None for a in (wet, por, fc, zr)):
+        return None
+
+    wet = np.clip(wet, 0.0, 1.0)
+    dtheta0 = por * (1.0 - wet)
+    return {
+        'wetness': wet, 'porosity': por, 'root_depth': zr,
+        'dtheta0': dtheta0,
+        'deficit': dtheta0 * zr,
+        'phi_drain': np.clip(por - fc, 0.01, por),
+        'basin': basin, 'filled': filled,
+    }
+
+
+def _write_like(dem_path, path, arr):
+    """Write a float32 GeoTIFF on the DEM grid."""
+    with rasterio.open(dem_path) as dem:
+        prof = dem.profile.copy()
+    prof.update(driver='GTiff', dtype='float32', count=1, nodata=np.nan,
+                compress='deflate')
+    for k in ('blockxsize', 'blockysize', 'tiled'):
+        prof.pop(k, None)
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with rasterio.open(path, 'w', **prof) as dst:
+        dst.write(np.asarray(arr, dtype=np.float32), 1)
+
+
+def _smap_soil_cache_ok(path, dem_path, tags):
+    """A cached soil raster is reused only on the same grid and settings."""
+    if not os.path.isfile(path):
+        return False
+    try:
+        with rasterio.open(path) as src, rasterio.open(dem_path) as dem:
+            same_grid = (src.shape == dem.shape and src.transform == dem.transform
+                         and src.crs == dem.crs and src.count == 3)
+            have = src.tags()
+        return same_grid and all(have.get(k) == str(v) for k, v in tags.items())
+    except Exception:
+        return False
+
+
+def _resolve_smap(cfg, manual, fallback_note=None):
+    """
+    ``VSA_SD_SOURCE='smap'``: starting deficit from NASA SMAP root-zone soil
+    moisture at ``EVENT_START_UTC`` (see ``smap_start_fields``). Writes
+    ``deficit_smap_<time>_<depth>.tif`` (m, for the saturation store) and
+    ``dtheta0_smap_<time>_<depth>.tif`` (Green-Ampt Δθ₀) on the routing grid.
+    Falls back to the typed values, with a message, when SMAP cannot be had.
+    """
+    import pandas as pd
+
+    def _fallback(why):
+        note = fallback_note or (f"using the typed soil storage "
+                                 f"(VSA_SD_MAX_INITIAL={manual['sd_max']:g} m)")
+        print(f"  [WARN] {why}; {note}.")
+        return manual
+
+    evt = getattr(cfg, 'EVENT_START_UTC', None)
+    if not evt:
+        return _fallback("SMAP soil moisture needs the storm start (EVENT_START_UTC)")
+    try:
+        t0 = pd.Timestamp(str(evt))
+        if t0.tzinfo is not None:
+            t0 = t0.tz_convert('UTC').tz_localize(None)
+    except Exception:
+        return _fallback(f"cannot read EVENT_START_UTC={evt!r}")
+
+    out_dir  = getattr(cfg, 'OUTPUT_DIR', 'output/')
+    dem_path = getattr(cfg, 'ROUTING_DEM_PATH', '') or cfg.DEM_PATH
+    band     = getattr(cfg, 'SOILGRIDS_DEPTH', 'b30')
+    geojson  = getattr(cfg, 'WATERSHED_GEOJSON', 'output/watershed.geojson')
+    project  = getattr(cfg, 'GEE_PROJECT', None)
+    if getattr(cfg, 'MANNINGS_N_SOURCE', 'lulc').lower() == 'lcz':
+        lut, lc = getattr(cfg, 'LCZ_LOOKUP_CSV', 'lcz_lookup.csv'), 'lcz'
+    else:
+        lut, lc = getattr(cfg, 'LULC_LOOKUP_CSV', 'lulc_lookup.csv'), 'worldcover'
+
+    stamp = f"{t0:%Y%m%dT%H%M}"
+    wet_path  = os.path.join(out_dir, f"smap_wetness_{stamp}.tif")
+    soil_path = os.path.join(out_dir, f"smap_soil_{band}_{lc}.tif")
+    soil_tags = {'SOIL_DEPTH_BAND': band, 'LAND_COVER': lc,
+                 'LOOKUP': os.path.basename(str(lut))}
+    need_wet  = not os.path.isfile(wet_path)
+    need_soil = not _smap_soil_cache_ok(soil_path, dem_path, soil_tags)
+    if need_wet or need_soil:
+        try:
+            from ...gee.smap_gee import download_smap_soil, download_smap_wetness
+        except ImportError:
+            return _fallback("earthengine-api is not installed")
+        try:
+            if need_wet and not download_smap_wetness(geojson, t0, wet_path,
+                                                      project=project):
+                return _fallback("SMAP soil moisture could not be downloaded")
+            if need_soil and not download_smap_soil(dem_path, soil_path, lut,
+                                                    soil_depth_band=band,
+                                                    project=project,
+                                                    lulc_source=lc):
+                return _fallback("the soil maps for SMAP could not be downloaded")
+        except Exception as exc:
+            return _fallback(f"the SMAP download failed ({exc})")
+    else:
+        print(f"  SMAP start    |  reused {os.path.basename(wet_path)}")
+
+    f = smap_start_fields(wet_path, soil_path, dem_path)
+    if f is None:
+        return _fallback("the SMAP or soil map has no valid value over the basin")
+
+    base = getattr(cfg, 'VSA_DEFICIT_RASTER', None) \
+        or os.path.join(out_dir, 'deficit_smap.tif')
+    _b, _e = os.path.splitext(base)
+    deficit_path = f"{_b}_{stamp}_{band}{_e or '.tif'}"
+    dtheta_path  = os.path.join(out_dir, f"dtheta0_smap_{stamp}_{band}.tif")
+    _write_like(dem_path, deficit_path, f['deficit'])
+    _write_like(dem_path, dtheta_path, f['dtheta0'])
+
+    b = f['basin']
+    reducer = getattr(cfg, 'VSA_SD_REDUCER', 'mean')
+    d = f['deficit'][b]
+    sd_max = float(d.mean() if reducer == 'mean' else d.max())
+    phi = float(f['phi_drain'][b].mean())
+
+    with rasterio.open(wet_path) as src:
+        tags = src.tags()
+    w, dt = f['wetness'][b], f['dtheta0'][b]
+    age = tags.get('AGE_HOURS')
+    print(f"  SMAP start    |  root-zone wetness {w.mean():.2f} "
+          f"({w.min():.2f}–{w.max():.2f}) from the 3-hour mean at "
+          f"{tags.get('SMAP_TIME_UTC', '?')} UTC"
+          + (f", {float(age):.1f} h before the storm start" if age else ""))
+    print(f"                |  porosity {f['porosity'][b].mean():.2f}  "
+          f"dtheta0 {dt.mean():.3f} ({dt.min():.3f}–{dt.max():.3f})  "
+          f"SD_max(ws)={sd_max:.4f} m  phi={phi:.3f}")
+    gaps = {k: v for k, v in f['filled'].items() if v}
+    if gaps:
+        print(f"                |  cells given the nearest value: {gaps}")
+    if age and float(age) > 24.0:
+        print(f"  [NOTE] SMAP is about 2 days behind real time: the soil moisture "
+              f"is {float(age) / 24.0:.1f} days older than the storm start.")
+
+    return {
+        'sd_max': max(sd_max, manual['sd_min']),
+        'sd_min': manual['sd_min'],
+        'phi': phi,
+        'sd_max_per_polygon': None,
+        'ksat_ms': manual['ksat_ms'],
+        'deficit_raster': deficit_path,
+        'dtheta0_raster': dtheta_path,
     }
 
 

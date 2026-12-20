@@ -54,13 +54,15 @@ class TabRunoff(QWidget):
     ]
 
     _SD_REDUCERS = ["mean", "max", "divide"]
+    _SD_SOURCES = ["manual", "gee", "smap"]
     _SATELLITES = ["landsat", "sentinel2", "modis"]
     _SOILGRIDS_DEPTHS = ["b0", "b10", "b30", "b60", "b100", "b200"]
     _SUCTION_SOURCES = ["scalar", "texture"]
     _KSAT_SOURCES = ["scalar", "gee", "raster"]
     _IMPERVIOUS_UI = ["lcz", "lulc", "raster"]   # 'none' handled by the checkbox
-    _CN_SOURCES = ["scalar", "gee", "raster"]
+    _CN_SOURCES = ["scalar", "gee", "raster", "smap"]
     _CN_AMC = ["i", "ii", "iii"]
+    _PAVED_CN = ["none", "lcz", "lulc", "raster"]   # curve number with SMAP storage
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -159,11 +161,36 @@ class TabRunoff(QWidget):
             "scalar — uniform CN everywhere",
             "gee — GCN250 global curve-number grid (needs GEE)",
             "raster — CN GeoTIFF",
+            "smap — soil storage = room left in the soil at the storm start (NASA SMAP; needs GEE)",
         ])
         self._cn_source.setToolTip(
             "Where the per-cell curve number comes from.  GCN250 (Jaafar et al.\n"
-            "2019) is downloaded from Earth Engine and needs a GEE project.")
+            "2019) is downloaded from Earth Engine and needs a GEE project.\n"
+            "SMAP: no curve number; each cell's storage S is the factor below times\n"
+            "the room left in the soil at the storm start (storms from April 2015).")
         form.addRow("CN source:", self._cn_source)
+
+        self._cn_smap_factor = QDoubleSpinBox()
+        self._cn_smap_factor.setRange(0.05, 10.0); self._cn_smap_factor.setDecimals(2)
+        self._cn_smap_factor.setSingleStep(0.05); self._cn_smap_factor.setValue(1.0)
+        self._cn_smap_factor.setToolTip(
+            "S = this number × the room left in the soil (from SMAP). 1 uses it as\n"
+            "it is; fit it on observed floods.")
+        form.addRow("Soil storage factor:", self._cn_smap_factor)
+
+        self._cn_paved = QComboBox()
+        self._cn_paved.addItems([
+            "none — no paved areas",
+            "lcz — WUDAPT LCZ column (needs GEE)",
+            "lulc — ESA WorldCover column (needs GEE)",
+            "raster — pre-computed GeoTIFF",
+        ])
+        self._cn_paved.setToolTip("Paved cells shed all their rain; the curve applies to the rest.")
+        form.addRow("Paved areas from:", self._cn_paved)
+        self._cn_paved_raster = QgsFileWidget()
+        self._cn_paved_raster.setStorageMode(QgsFileWidget.GetFile)
+        self._cn_paved_raster.setFilter("GeoTIFF (*.tif *.tiff);;All files (*)")
+        form.addRow("Paved-fraction raster:", self._cn_paved_raster)
 
         self._cn_amc = QComboBox()
         self._cn_amc.addItems([
@@ -263,15 +290,17 @@ class TabRunoff(QWidget):
         self._sd_source.addItems([
             "Manual (use SD_max & phi above)",
             "GEE / SERVES (satellite deficit + SoilGrids porosity + LULC/LCZ depth)",
+            "GEE / SMAP (NASA root-zone soil moisture at the storm start; from April 2015)",
         ])
-        self._sd_source.setToolTip("GEE/SERVES needs an Earth Engine project and the event start\n"
-                                   "date (set on the Precipitation tab).")
+        self._sd_source.setToolTip("SERVES and SMAP need an Earth Engine project and the event\n"
+                                   "start (set on the Precipitation tab). SMAP gives the soil\n"
+                                   "wetness of the last 3 hours before the storm, ~9 km grid.")
         form_sd.addRow("SD source:", self._sd_source)
         v.addWidget(self._grp_sd)
 
-        # SERVES sub-options (shown only when SD source = GEE)
-        self._grp_serves = QGroupBox("SERVES / SoilGrids Options")
-        form_serves = QFormLayout(self._grp_serves)
+        # Satellite-soil sub-options (shown when SD source = SERVES or SMAP)
+        self._grp_serves = QGroupBox("SERVES / SMAP / SoilGrids Options")
+        form_serves = self._serves_form = QFormLayout(self._grp_serves)
         self._sd_reducer = QComboBox()
         self._sd_reducer.addItems([
             "mean — zone-average deficit (robust)",
@@ -376,6 +405,7 @@ class TabRunoff(QWidget):
         self._ksat_source.currentIndexChanged.connect(self._apply_disclosure)
         self._imperv_source.currentIndexChanged.connect(self._apply_disclosure)
         self._cn_source.currentIndexChanged.connect(self._apply_disclosure)
+        self._cn_paved.currentIndexChanged.connect(self._apply_disclosure)
 
     def _apply_disclosure(self, *args):
         self._grp_ee.setVisible(self.uses_gee())
@@ -384,18 +414,29 @@ class TabRunoff(QWidget):
 
         # SCS-CN: scalar → CN value; raster → file picker (+ CN as nodata fill).
         cn_src = self._CN_SOURCES[self._cn_source.currentIndex()]
-        _set_row_visible(self._cn_form, self._cn_value, cn_src in ("scalar", "raster"))
+        # SMAP: storage factor + paved areas; the AMC does not apply.
+        _set_row_visible(self._cn_form, self._cn_value, cn_src in ("scalar", "raster", "smap"))
         _set_row_visible(self._cn_form, self._cn_file, cn_src == "raster")
+        _set_row_visible(self._cn_form, self._cn_amc, cn_src != "smap")
+        _set_row_visible(self._cn_form, self._cn_smap_factor, cn_src == "smap")
+        _set_row_visible(self._cn_form, self._cn_paved, cn_src == "smap")
+        _set_row_visible(self._cn_form, self._cn_paved_raster,
+                         cn_src == "smap" and self._cn_paved.currentIndex() == 3)
 
         # Saturation-excess: show the VSA sandbox parameters + SD source.
         sat = self._chk_sat.isChecked()
         self._grp_core.setVisible(sat)
-        self._grp_sd.setVisible(sat)
-        gee_sd = sat and self._sd_source.currentIndex() == 1
+        # The soil source also sets the Green-Ampt starting deficit.
+        soil = sat or self._chk_infil.isChecked()
+        self._grp_sd.setVisible(soil)
+        sd_src = self._SD_SOURCES[self._sd_source.currentIndex()]
+        gee_sd = soil and sd_src in ("gee", "smap")
         if sat:
             _set_row_visible(self._core_form, self._sd_max, not gee_sd)
             _set_row_visible(self._core_form, self._phi, not gee_sd)
         self._grp_serves.setVisible(gee_sd)
+        for w in (self._satellite, self._search_window):     # SERVES only
+            _set_row_visible(self._serves_form, w, sd_src == "gee")
 
         # Infiltration-excess: show the Green-Ampt group.
         infil = self._chk_infil.isChecked()
@@ -431,11 +472,13 @@ class TabRunoff(QWidget):
         """True if the selected runoff sources download from Earth Engine."""
         mode = self.get_mode()
         if mode == "scs_cn":
-            return self._CN_SOURCES[self._cn_source.currentIndex()] == "gee"
+            cn_src = self._CN_SOURCES[self._cn_source.currentIndex()]
+            return cn_src in ("gee", "smap")
         if mode != "physical":
             return False
         return bool(
-            (self._chk_sat.isChecked() and self._sd_source.currentIndex() == 1)
+            ((self._chk_sat.isChecked() or self._chk_infil.isChecked())
+             and self._SD_SOURCES[self._sd_source.currentIndex()] in ("gee", "smap"))
             or (self._chk_infil.isChecked()
                 and (self._KSAT_SOURCES[self._ksat_source.currentIndex()] == "gee"
                      or self._SUCTION_SOURCES[self._suction_source.currentIndex()] == "texture"))
@@ -444,9 +487,12 @@ class TabRunoff(QWidget):
         )
 
     def needs_event_date(self) -> bool:
-        """SERVES soil-moisture deficit is queried for the event date."""
-        return (self.get_mode() == "physical" and self._chk_sat.isChecked()
-                and self._sd_source.currentIndex() == 1)
+        """SERVES and SMAP soil moisture are read for the event start."""
+        if self.get_mode() == "scs_cn":
+            return self._CN_SOURCES[self._cn_source.currentIndex()] == "smap"
+        return (self.get_mode() == "physical"
+                and (self._chk_sat.isChecked() or self._chk_infil.isChecked())
+                and self._SD_SOURCES[self._sd_source.currentIndex()] in ("gee", "smap"))
 
     # ── Public getters ────────────────────────────────────────────────────────
 
@@ -479,6 +525,7 @@ class TabRunoff(QWidget):
         self._cn_amc.setCurrentIndex(self._idx(self._CN_AMC, getattr(cfg, "RUNOFF_CN_AMC", "ii")))
         self._cn_value.setValue(float(getattr(cfg, "RUNOFF_CN", 75.0)))
         self._ia_factor.setValue(cfg.RUNOFF_SCS_Ia_FACTOR)
+        self._cn_smap_factor.setValue(float(getattr(cfg, "RUNOFF_CN_SMAP_FACTOR", 1.0)))
 
         mechs = getattr(cfg, "RUNOFF_MECHANISMS", None) \
             or ["impervious", "infiltration_excess", "saturation_excess"]
@@ -496,7 +543,7 @@ class TabRunoff(QWidget):
         self._per_polygon.setChecked(bool(getattr(cfg, "VSA_PER_POLYGON", True)))
         self._baseflow.setChecked(bool(getattr(cfg, "VSA_BASEFLOW", False)))
 
-        self._sd_source.setCurrentIndex(1 if getattr(cfg, "VSA_SD_SOURCE", "manual") == "gee" else 0)
+        self._sd_source.setCurrentIndex(self._idx(self._SD_SOURCES, getattr(cfg, "VSA_SD_SOURCE", "manual")))
         self._sd_reducer.setCurrentIndex(self._idx(self._SD_REDUCERS, getattr(cfg, "VSA_SD_REDUCER", "mean")))
         self._satellite.setCurrentIndex(self._idx(self._SATELLITES, getattr(cfg, "SERVES_SATELLITE", "landsat")))
         self._search_window.setValue(int(getattr(cfg, "SERVES_SEARCH_WINDOW", 30)))
@@ -516,6 +563,8 @@ class TabRunoff(QWidget):
             self._imperv_source.setCurrentIndex(self._IMPERVIOUS_UI.index(imp_src))
         if getattr(cfg, "IMPERVIOUS_RASTER_PATH", None):
             self._imperv_raster.setFilePath(cfg.IMPERVIOUS_RASTER_PATH)
+            self._cn_paved_raster.setFilePath(cfg.IMPERVIOUS_RASTER_PATH)
+        self._cn_paved.setCurrentIndex(self._idx(self._PAVED_CN, imp_src))
 
         if getattr(cfg, "GEE_PROJECT", None):
             self._gee_project.setText(str(cfg.GEE_PROJECT))
@@ -531,6 +580,7 @@ class TabRunoff(QWidget):
         cfg.RUNOFF_CN_AMC = self._CN_AMC[self._cn_amc.currentIndex()]
         cfg.RUNOFF_CN = self._cn_value.value()
         cfg.RUNOFF_SCS_Ia_FACTOR = self._ia_factor.value()
+        cfg.RUNOFF_CN_SMAP_FACTOR = self._cn_smap_factor.value()
 
         cfg.RUNOFF_MECHANISMS = self._mechanisms()
 
@@ -541,7 +591,7 @@ class TabRunoff(QWidget):
         cfg.VSA_PER_POLYGON = self._per_polygon.isChecked()
         cfg.VSA_BASEFLOW = self._baseflow.isChecked()
 
-        cfg.VSA_SD_SOURCE = "gee" if self._sd_source.currentIndex() == 1 else "manual"
+        cfg.VSA_SD_SOURCE = self._SD_SOURCES[self._sd_source.currentIndex()]
         cfg.VSA_SD_REDUCER = self._SD_REDUCERS[self._sd_reducer.currentIndex()]
         cfg.SERVES_SATELLITE = self._SATELLITES[self._satellite.currentIndex()]
         cfg.SERVES_SEARCH_WINDOW = self._search_window.value()
@@ -563,6 +613,11 @@ class TabRunoff(QWidget):
         else:
             cfg.IMPERVIOUS_SOURCE = "none"
             cfg.IMPERVIOUS_RASTER_PATH = None
+        # The curve number with SMAP storage has its own paved-areas choice.
+        if (self.get_mode() == "scs_cn"
+                and self._CN_SOURCES[self._cn_source.currentIndex()] == "smap"):
+            cfg.IMPERVIOUS_SOURCE = self._PAVED_CN[self._cn_paved.currentIndex()]
+            cfg.IMPERVIOUS_RASTER_PATH = self._cn_paved_raster.filePath() or None
 
         # Earth Engine project (kept in sync with the Precipitation tab).
         cfg.GEE_PROJECT = self._gee_project.text().strip() or None

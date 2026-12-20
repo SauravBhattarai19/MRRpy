@@ -42,7 +42,7 @@ import pandas as pd
 import rasterio
 
 from ...utils import gpu_utils
-from ..io_utils import align_raster_to_dem
+from ..io_utils import align_raster_to_dem, raster_to_grid
 from .state import StateMixin
 
 
@@ -238,6 +238,13 @@ class ScsCnMode(RunoffMode):
       'scalar' – uniform ``RUNOFF_CN``
       'gee'    – GCN250 global curve numbers (AMC picks Dry/Average/Wet image)
       'raster' – a user CN GeoTIFF (``RUNOFF_CN_PATH``), aligned to the DEM
+      'smap'   – no curve number: the storage S of each cell is the soil's
+                 dryness at the storm start, S = RUNOFF_CN_SMAP_FACTOR ×
+                 SMAP deficit (porosity × (1 − wetness) × root depth, see
+                 ``soil.smap_start_fields``), after Michel et al. (2005):
+                 S is the room left in the soil. S then covers the soil only,
+                 so the paved fraction (``IMPERVIOUS_SOURCE``) sheds all its
+                 rain and the curve applies to the rest of the cell.
 
     Math (applied to *cumulative* rainfall P, giving cumulative effective
     rainfall Pe, differenced per step): S = 25400/CN − 254 [mm],
@@ -249,9 +256,14 @@ class ScsCnMode(RunoffMode):
         super().__init__(cfg, grid_data)
         xp = self._xp
 
-        CN_1d = self._resolve_cn(cfg)                     # numpy, clipped [1,100]
         Ia_factor = getattr(cfg, 'RUNOFF_SCS_Ia_FACTOR', 0.2)
-        S_1d = 25400.0 / CN_1d - 254.0                    # [mm] max retention
+        self._imp = None                                  # paved fraction (SMAP only)
+        if getattr(cfg, 'RUNOFF_CN_SOURCE', 'gee').lower() == 'smap':
+            S_1d, imp = self._resolve_smap_storage(cfg, grid_data)
+            self._imp = xp.asarray(imp)
+        else:
+            CN_1d = self._resolve_cn(cfg)                 # numpy, clipped [1,100]
+            S_1d = 25400.0 / CN_1d - 254.0                # [mm] max retention
         self._S_1d  = xp.asarray(S_1d)
         self._Ia_1d = xp.asarray(Ia_factor * S_1d)        # [mm] initial abstraction
 
@@ -264,7 +276,35 @@ class ScsCnMode(RunoffMode):
         return ('_cumrain_mm', '_Pe_mm_old', '_delta_Pe_m', '_scs_rate_ms')
 
     def param_attrs(self):
-        return ('_S_1d', '_Ia_1d')
+        return ('_S_1d', '_Ia_1d') + (('_imp',) if self._imp is not None else ())
+
+    # ── Storage from SMAP ─────────────────────────────────────────────────────
+    def _resolve_smap_storage(self, cfg, grid_data):
+        """S [mm] per cell from the SMAP deficit at the storm start, and the
+        paved fraction. Without SMAP: S from RUNOFF_CN, with a message."""
+        from ..routing import surface as _ru
+        from .soil import OPM_SD_MIN, _resolve_smap
+
+        imp = np.clip(np.asarray(_ru.resolve_impervious_fraction(cfg, grid_data),
+                                 dtype=np.float64), 0.0, 1.0)
+        factor = float(getattr(cfg, 'RUNOFF_CN_SMAP_FACTOR', 1.0))
+        cn_fallback = float(getattr(cfg, 'RUNOFF_CN', 75.0))
+        manual = {'sd_max': 0.0, 'sd_min': OPM_SD_MIN, 'phi': 0.0,
+                  'sd_max_per_polygon': None, 'ksat_ms': 0.0, 'deficit_raster': None}
+        p = _resolve_smap(cfg, manual,
+                          fallback_note=f"using the curve number RUNOFF_CN={cn_fallback:g}")
+        if not p.get('deficit_raster'):
+            S = np.full(self._n_cells, 25400.0 / cn_fallback - 254.0)
+        else:
+            dem_path = getattr(cfg, 'ROUTING_DEM_PATH', '') or cfg.DEM_PATH
+            d = raster_to_grid(p['deficit_raster'], dem_path, self._s_rows, self._s_cols)
+            good = np.isfinite(d) & (d > 0)
+            d = np.where(good, d, np.median(d[good]) if good.any() else 0.1)
+            S = np.maximum(factor * d * 1000.0, 1.0)
+        print(f"  SCS-CN (SMAP) |  S = {factor:g} x SMAP deficit: mean {S.mean():.0f} mm "
+              f"({S.min():.0f}–{S.max():.0f}), as curve number {np.mean(25400.0 / (S + 254.0)):.0f}; "
+              f"paved fraction mean {imp.mean():.2f} ({getattr(cfg, 'IMPERVIOUS_SOURCE', 'none')})")
+        return S, imp
 
     # ── CN resolution ─────────────────────────────────────────────────────────
     def _resolve_cn(self, cfg):
@@ -285,7 +325,7 @@ class ScsCnMode(RunoffMode):
         else:
             raise ValueError(
                 f"RUNOFF_CN_SOURCE='{source}' is not recognised; use "
-                "'scalar', 'gee', or 'raster'."
+                "'scalar', 'gee', 'raster' or 'smap'."
             )
         return np.clip(cn, 1.0, 100.0)
 
@@ -354,10 +394,13 @@ class ScsCnMode(RunoffMode):
         self._Pe_mm_old = Pe_new
 
     def get_effective_1d(self, t_seconds, rain_1d):
-        return self._scs_rate_ms
+        if self._imp is None:
+            return self._scs_rate_ms
+        return self._imp * rain_1d + (1.0 - self._imp) * self._scs_rate_ms
 
     def is_active(self, t_seconds):
-        return bool((self._delta_Pe_m > 0).any())
+        return bool((self._delta_Pe_m > 0).any()) or (
+            self._imp is not None and bool((self._imp > 0).any()))
 
 
 # The process-based 'physical' mode (composable mechanisms) is registered in

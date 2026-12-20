@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.2.0 — 2026-12-19
+
+### Added
+- **Starting soil moisture from SMAP.** `VSA_SD_SOURCE: smap` reads NASA's SMAP
+  root-zone soil wetness for the last 3 hours before the storm (9 km grid, from
+  April 2015, through Earth Engine). MRRpy interpolates it onto the routing grid
+  and applies it to the local soil's porosity, so both the Green-Ampt starting
+  deficit and the saturation store start from it. Built-up cells, which the soil
+  maps leave out, take the soil of the nearest mapped cell. It takes about 5
+  seconds for a 470 km² basin, and the files are reused on a rerun.
+- **Curve number with the soil's storage from SMAP.** `RUNOFF_CN_SOURCE: smap`
+  sets each cell's storage S to the room left in its soil at the storm start
+  (SMAP wetness, local porosity and root depth), times one factor per basin,
+  `RUNOFF_CN_SMAP_FACTOR`. Paved areas shed all their rain. Same land, only
+  the start and the rain change from flood to flood. In two US basins with
+  dense 15-minute rain gauges (Sugar Creek, NC and South River, GA), the factor
+  was fitted on 3 floods each and checked on 3 others. Those 6 floods came within 15 %
+  of the gauged flood volume (Nash–Sutcliffe 0.76–0.97); Green-Ampt with a
+  SERVES start was off by 6–69 %.
+
+### Fixed
+- **2D and SFINCS flood maps on fine ground stood too high.** On a map finer
+  than the river, such as 1 m lidar, the river is many cells wide, but only the
+  one-cell river line had the channel's roughness. The rest of the channel took
+  the land's roughness, 0.4 under trees instead of 0.05. Now the whole channel
+  takes the channel's roughness: every cell within half the routed channel width
+  of the river and no higher than the river plus the routed bankfull depth (so
+  on a 30 m DEM, the river cells as before). The ground is not changed. On
+  Little Sugar Creek in Pineville, NC (Nov 2020 flood, 2.5 m lidar), the peak
+  water at the USGS gauge went from 2.2 m too high to 0.1 m too high with `2d`,
+  and from 0.7 m too high to 0.25 m too low with `sfincs`; the two now share
+  89 % of the flooded area (79 % before). HAND maps do not change. Flood-map
+  data saved before this version still work, with the width alone.
+
 ## 1.1.2 — 2026-12-13
 
 ### Fixed

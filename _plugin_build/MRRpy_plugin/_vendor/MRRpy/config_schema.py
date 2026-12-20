@@ -265,9 +265,13 @@ _PHYSICAL = ("RUNOFF_SOURCE", In("physical"))
 _SAT = (_PHYSICAL, ("RUNOFF_MECHANISMS", Has("saturation_excess")))
 _INF = (_PHYSICAL, ("RUNOFF_MECHANISMS", Has("infiltration_excess")))
 _IMP = (_PHYSICAL, ("RUNOFF_MECHANISMS", Has("impervious")))
-_SD_GEE = ("VSA_SD_SOURCE", In("gee"))
+_CN_SMAP = (("RUNOFF_SOURCE", In("scs_cn")), ("RUNOFF_CN_SOURCE", In("smap")))
+_PAVED = (_IMP, _CN_SMAP)                               # use as when_any
+_SD_GEE = ("VSA_SD_SOURCE", In("gee", "smap"))          # soil from satellite data
+_SD_SERVES = ("VSA_SD_SOURCE", In("gee"))
 _SOIL = (_SAT, _INF)                                    # use as when_any
 _SOIL_GEE = (_SAT + (_SD_GEE,), _INF + (_SD_GEE,))      # use as when_any
+_SOIL_SERVES = (_SAT + (_SD_SERVES,), _INF + (_SD_SERVES,))
 _IMERG = ("PRECIP_METHOD", In("imerg_thiessen", "imerg_idw"))
 _OPENMETEO = ("PRECIP_METHOD", In("openmeteo_thiessen", "openmeteo_idw"))
 _DATED_RAIN = ("PRECIP_METHOD", In("imerg_thiessen", "imerg_idw",          # need a storm date
@@ -473,7 +477,7 @@ PARAMS = [
       "next 16 days, for a forecast; for your own rain files, empty means their "
       "first time) and the date of the satellite soil-moisture map.",
       "datetime", optional=True, none_label="not set",
-      when_any=((_DATED_RAIN,), (_GRIDDED,)) + tuple(g + (_SD_GEE,) for g in _SOIL),
+      when_any=((_DATED_RAIN,), (_GRIDDED,), _CN_SMAP) + tuple(g + (_SD_GEE,) for g in _SOIL),
       example="2024-09-27 00:00"),
     P("IMERG_UTC_OFFSET_HOURS", "rain", "Local time offset from UTC",
       "Hours to add to UTC to get local time (Nepal = 5.75). Used for the "
@@ -584,16 +588,24 @@ PARAMS = [
           "scalar": "scalar — one curve number everywhere",
           "gee": "gee — GCN250 global curve-number map (Earth Engine)",
           "raster": "raster — your curve-number GeoTIFF",
+          "smap": "smap — the soil's dryness at the storm start (NASA SMAP; Earth Engine; storms from April 2015)",
       }),
+    P("RUNOFF_CN_SMAP_FACTOR", "runoff", "Soil storage factor",
+      "The soil's storage S is this number times the room left in the soil at "
+      "the storm start (from SMAP). 1 uses the room as it is; fit it on observed "
+      "floods (0.75 and 1.25 in two US test basins).", "float",
+      min=0, min_exclusive=True, when=_CN_SMAP, example=1.25),
     P("RUNOFF_CN_AMC", "runoff", "Soil wetness before the storm",
       "Antecedent moisture condition: dry, normal or wet.", "choice",
-      when=(("RUNOFF_SOURCE", In("scs_cn")),),
+      when=(("RUNOFF_SOURCE", In("scs_cn")),
+            ("RUNOFF_CN_SOURCE", In("scalar", "gee", "raster"))),
       choice_labels={"i": "i — dry", "ii": "ii — normal", "iii": "iii — wet"}),
     P("RUNOFF_CN", "runoff", "Curve number",
       "From about 30 (very permeable) to 98 (paved). With a raster it fills "
-      "the gaps.", "float", min=1, max=100,
+      "the gaps; with SMAP it is used only if SMAP cannot be had.", "float",
+      min=1, max=100,
       when=(("RUNOFF_SOURCE", In("scs_cn")),
-            ("RUNOFF_CN_SOURCE", In("scalar", "raster"))), example=82.0),
+            ("RUNOFF_CN_SOURCE", In("scalar", "raster", "smap"))), example=82.0),
     P("RUNOFF_CN_PATH", "runoff", "Curve-number raster",
       "GeoTIFF of curve numbers (taken as normal wetness).", "file",
       when=(("RUNOFF_SOURCE", In("scs_cn")), ("RUNOFF_CN_SOURCE", In("raster"))),
@@ -613,7 +625,7 @@ PARAMS = [
       }, example=["infiltration_excess"]),
     P("IMPERVIOUS_SOURCE", "runoff", "Impervious areas from",
       "Where the paved / built-up fraction of each cell comes from.", "choice",
-      when=_IMP,
+      when_any=_PAVED,
       choice_labels={
           "none": "none — no impervious areas",
           "lcz": "lcz — WUDAPT Local Climate Zones (Earth Engine)",
@@ -623,7 +635,11 @@ PARAMS = [
     P("IMPERVIOUS_RASTER_PATH", "runoff", "Impervious-fraction raster",
       "GeoTIFF with the impervious fraction (0 to 1) of each cell.", "file",
       optional=True, none_label="none",
-      when=_IMP + (("IMPERVIOUS_SOURCE", In("raster")),), example="imperv.tif"),
+      # last clause = where the form shows it: under IMPERVIOUS_SOURCE for
+      # 'physical', and as a linked copy in the SMAP curve-number branch
+      when_any=(_IMP + (("IMPERVIOUS_SOURCE", In("raster")),),
+                (("IMPERVIOUS_SOURCE", In("raster")),) + _CN_SMAP),
+      example="imperv.tif"),
     P("GA_SUCTION_SOURCE", "runoff", "Soil suction from",
       "Green-Ampt wetting-front suction: one value or from soil texture.",
       "choice", when=_INF,
@@ -672,10 +688,11 @@ PARAMS = [
       choice_labels={
           "manual": "manual — the values typed below",
           "gee": "gee — SERVES satellite soil moisture + SoilGrids (Earth Engine; needs the storm date)",
+          "smap": "smap — NASA SMAP soil moisture at the storm start (Earth Engine; storms from April 2015)",
       }),
     P("VSA_SD_MAX_INITIAL", "runoff", "Root-zone depth (soil storage)",
       "Depth of soil that can hold water before it saturates. Replaced by "
-      "satellite estimates when soil storage comes from SERVES.", "float",
+      "satellite estimates when soil storage comes from SERVES or SMAP.", "float",
       unit="m", min=0, min_exclusive=True, when_any=_SOIL, example=0.3),
     P("VSA_PHI", "runoff", "Drainable porosity",
       "Share of the soil volume that can drain (0 to 1).", "float",
@@ -713,15 +730,15 @@ PARAMS = [
       when_any=_SOIL_GEE, example="deficit.tif"),
     P("SERVES_SATELLITE", "runoff", "Satellite for soil moisture (SERVES)",
       "Which satellite's land-surface data SERVES uses.", "choice",
-      level="advanced", when_any=_SOIL_GEE,
+      level="advanced", when_any=_SOIL_SERVES,
       choice_labels={"landsat": "landsat — 30 m", "sentinel2": "sentinel2 — 10–20 m",
                      "modis": "modis — 500 m, daily"}),
     P("SERVES_SEARCH_WINDOW", "runoff", "Look back for a clear image",
       "How many days before the storm to search for a usable image.", "int",
-      unit="days", level="advanced", min=1, when_any=_SOIL_GEE, example=45),
+      unit="days", level="advanced", min=1, when_any=_SOIL_SERVES, example=45),
     P("SOILGRIDS_DEPTH", "runoff", "SoilGrids depth",
       "Which soil layer to read from SoilGrids.", "choice", level="advanced",
-      when_any=_SOIL_GEE + (_INF + (("GA_SUCTION_SOURCE", In("texture")),),),
+      when_any=_SOIL_GEE + (_INF + (("GA_SUCTION_SOURCE", In("texture")),), _CN_SMAP),
       choice_labels={"b0": "b0 — surface", "b10": "b10 — 10 cm", "b30": "b30 — 30 cm",
                      "b60": "b60 — 60 cm", "b100": "b100 — 100 cm",
                      "b200": "b200 — 200 cm"}),
@@ -1886,8 +1903,12 @@ def earth_engine_triggers(values):
         use("IMERG satellite rainfall", True, "PRECIP_METHOD")
     if v.get("RUNOFF_SOURCE") == "scs_cn" and v.get("RUNOFF_CN_SOURCE") == "gee":
         use("GCN250 curve numbers", True, "RUNOFF_CN_SOURCE")
+    if v.get("RUNOFF_SOURCE") == "scs_cn" and v.get("RUNOFF_CN_SOURCE") == "smap":
+        use("SMAP soil moisture", True, "RUNOFF_CN_SOURCE")
     if (sat or inf) and v.get("VSA_SD_SOURCE") == "gee":
         use("SERVES soil-moisture deficit", True, "VSA_SD_SOURCE")
+    if (sat or inf) and v.get("VSA_SD_SOURCE") == "smap":
+        use("SMAP soil moisture", True, "VSA_SD_SOURCE")
     if inf and v.get("GA_KSAT_SOURCE") == "gee":
         use("HiHydroSoil infiltration map", True, "GA_KSAT_SOURCE")
     if inf and v.get("GA_SUCTION_SOURCE") == "texture":
