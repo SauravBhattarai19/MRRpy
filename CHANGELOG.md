@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 — 2026-12-17
+## 1.2.0 — 2026-12-19
 
 ### Added
 - **Starting soil moisture from SMAP.** `VSA_SD_SOURCE: smap` reads NASA's SMAP
