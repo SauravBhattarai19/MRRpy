@@ -317,6 +317,29 @@ def _write_subgrid(path, sg, tabs):
     return order.size
 
 
+def _positive_inflows(t, q, inv, n_cells):
+    """Match Flood2D: interpolate each source, skip negative flow, then sum.
+
+    SFINCS interpolates the sums. Add a record at each change of sign so
+    a source stays off until it actually crosses zero. Times are seconds
+    from the SFINCS start, at the precision of its input clock.
+    """
+    i, k = np.nonzero((q[:-1] * q[1:]) < 0)
+    fraction = q[i, k] / (q[i, k] - q[i + 1, k])
+    crossings = t[i] + fraction * (t[i + 1] - t[i])
+    times = np.unique(np.concatenate((t, crossings)).astype(np.float32)).astype(float)
+    rates = np.empty((times.size, n_cells))
+    for j, moment in enumerate(times):
+        right = np.searchsorted(t, moment)
+        if right == 0 or right == len(t):
+            row = q[0] if right == 0 else q[-1]
+        else:
+            w = (moment - t[right - 1]) / (t[right] - t[right - 1])
+            row = (1 - w) * q[right - 1] + w * q[right]
+        rates[j] = np.bincount(inv, weights=np.maximum(row, 0), minlength=n_cells)
+    return times, rates
+
+
 def write_model(folder, sg, t_stop, dt_map, src_xy, dis_t, dis_q, zsini, t_out=0.0):
     """All the input files of one SFINCS run in *folder*; times in seconds
     from the start of the SFINCS run.  Maps and the maxima start at *t_out*
@@ -352,7 +375,7 @@ def write_model(folder, sg, t_stop, dt_map, src_xy, dis_t, dis_q, zsini, t_out=0
     with open(p("sfincs.src"), "w") as fh:
         for x, y in src_xy:
             fh.write(f"{x:.3f} {y:.3f}\n")
-    np.savetxt(p("sfincs.dis"), np.column_stack([dis_t, dis_q]), fmt="%.6g")
+    np.savetxt(p("sfincs.dis"), np.column_stack([dis_t, dis_q]), fmt="%.9g")
     with open(p("sfincs.inp"), "w") as fh:
         for k, v in keys.items():
             fh.write(f"{k:<20} = {v}\n")
@@ -453,8 +476,7 @@ def make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=print):
     n_s, m_s = sg.coarse_of(box.src_cells)
     key = n_s * sg.NX + m_s
     uniq, inv = np.unique(key, return_inverse=True)
-    dis_q = np.zeros((dis_q_px.shape[0], uniq.size))
-    np.add.at(dis_q.T, inv, dis_q_px.T)
+    dis_t, dis_q = _positive_inflows(dis_t - t_start, dis_q_px, inv, uniq.size)
     src_xy = np.column_stack(sg.centre(uniq // sg.NX, uniq % sg.NX))
     # depth frames for plots and the animation (as the 2D method), from t0 on
     dt_out = float(np.median(np.diff(box.times))) if box.times.size > 1 else 3600.0
@@ -466,7 +488,7 @@ def make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=print):
     folder = os.path.join(out_dir, "sfincs")
     if os.path.isdir(folder):
         shutil.rmtree(folder)
-    write_model(folder, sg, t1 - t_start, dt_map, src_xy, dis_t - t_start, dis_q, zsini,
+    write_model(folder, sg, t1 - t_start, dt_map, src_xy, dis_t, dis_q, zsini,
                 t_out=t0 - t_start)
     log(f"  Flood maps     |  simulating hours {t0 / 3600:.1f}–{t1 / 3600:.1f} of the run, "
         f"around the largest flood entering the area (peak inflow at {_hours(t_pk)}), after "
@@ -511,7 +533,7 @@ def make_sfincs_flood_maps(cfg, arrays, meta, grid, out_dir, log=print):
 
     # Water over the flood window, as the 2D method counts it: what came in, what
     # was held at its start and end (SFINCS loses or creates none; the rest flowed out)
-    v_in = _inflow(dis_t, dis_q.sum(axis=1), frame_t[0], frame_t[-1])
+    v_in = _inflow(dis_t + t_start, dis_q.sum(axis=1), frame_t[0], frame_t[-1])
     v_start = _stored(sg, zs_first, ground)
     v_end = _stored(sg, zs_end, ground)
 

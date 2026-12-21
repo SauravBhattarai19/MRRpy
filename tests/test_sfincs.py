@@ -548,3 +548,11 @@ _INSTALLED = S.find_sfincs()          # looked up before each test gets its own 
                     reason="SFINCS is not installed (MRRpy install-sfincs, or set SFINCS_PATH)")
 def test_the_installed_program_passes_the_check():
     assert SI.check_program(_INSTALLED, log=lambda m: None)
+
+
+def test_skip_negative_sources_after_interpolation_before_grouping():
+    t = np.array([0., 100.])
+    q = np.array([[-1., 3., 1.], [3., -1., 2.]])
+    times, rates = S._positive_inflows(t, q, np.array([0, 0, 1]), 2)
+    np.testing.assert_array_equal(times, [0, 25, 75, 100])
+    np.testing.assert_allclose(rates, [[3, 1], [2, 1.25], [2, 1.75], [3, 2]])

@@ -671,3 +671,70 @@ def test_cut_out_dem_drains_through_the_dam(tmp_path):
     arrays, _meta = load_snapshot(snapshot_path(cfg))
     a_routed = float(arrays["area_km2"][arrays["river_idx"]].max())
     assert 0.5 * a_routed < river["drainage_km2"] < a_routed      # the valley above the area
+
+
+@pytest.mark.parametrize("dx", [1, 10, 30])
+@pytest.mark.parametrize("side", ["N", "S", "W", "E"])
+def test_valley_at_river_crossings(dx, side):
+    """An entry and an exit share one edge. Every bank cell slopes out."""
+    from types import SimpleNamespace
+    from affine import Affine
+    from MRRpy.core.inundation.model2d import Box, OUTFLOW_DZ
+    from MRRpy.core.inundation.sfincs import SfincsGrid
+
+    n = 60
+    # The last point is just outside and flows into cell 10. Cell 50 leaves.
+    a = np.r_[np.arange(n), 10]
+    b = np.r_[np.zeros(n, int), -1]
+    if side in "SE":
+        b = n - 1 - b
+    rows, cols = (b, a) if side in "NS" else (a, b)
+    ds = np.full(n + 1, -1)
+    ds[-1], ds[10] = 10, 10
+    box = Box.__new__(Box)
+    box.grid = SimpleNamespace(rows=rows, cols=cols, ds=ds, slope_reach=np.full(n + 1, .01))
+    box.shape, box.dx, box.transform = (n, n), dx, Affine.scale(dx, -dx)
+    box.lr, box.lc, box.inwin = rows, cols, np.arange(n + 1) < n
+    box.inside = np.ones(box.shape, bool)
+    box.z, box.n = np.zeros(box.shape), np.full(box.shape, .05)
+    box.entry_cells = np.array([rows[10] * n + cols[10]])
+    river = np.isin(np.arange(n + 1), [10, 50, n])
+    box._outflow(river)
+    opened = {(r, c) for r, c, _, _ in box.outflow}
+    assert opened == set(zip(rows[31:n], cols[31:n]))
+    if dx == 1:
+        sg = SfincsGrid(box, 10)
+        edge = sg.msk[::-1]
+        line = dict(N=edge[0], S=edge[-1], W=edge[:, 0], E=edge[:, -1])[side]
+        np.testing.assert_array_equal(line, [1, 1, 1, 3, 3, 3])
+    # Above the valley, ordinary outward drainage still works.
+    ridge = rows[5], cols[5]
+    box.z[ridge] = OUTFLOW_DZ + 1
+    box._outflow(river)
+    assert ridge in {(r, c) for r, c, _, _ in box.outflow}
+
+
+def test_inlet_banks_stay_closed_and_exit_banks_open(valley):
+    """Even a bank draining north beside the inlet must not drain the flood."""
+    from MRRpy.core.inundation.finegrid import model_dem_grid
+    from MRRpy.core.inundation.model2d import Box
+    from MRRpy.core.inundation.snapshot import load_snapshot, snapshot_path
+
+    tmp, dem, cfg, _ = valley
+    arrays, meta = load_snapshot(snapshot_path(cfg))
+    grid, _ = model_dem_grid(cfg, arrays, meta, log=_quiet, cache_dir=str(tmp / "edges"))
+    box = Box(grid, arrays, meta, _box_lonlat(25, 50, 5, 36))
+    assert box.n_entering == 1
+    ny, nx = box.shape
+    mid = nx // 2
+    # Force an outward drainage direction on both low banks, beyond the source.
+    for col in (mid - 7, mid + 7):
+        assert col not in box.entry_cells
+        i, = np.flatnonzero((box.lr == 0) & (box.lc == col))
+        u, = np.flatnonzero((box.lr == -1) & (box.lc == col))
+        grid.ds[i] = u
+    box._outflow(grid.area_km2 >= meta["a_channel_km2"])
+    outlets = {(r, c, side) for r, c, side, _ in box.outflow}
+    for col in range(mid - 7, mid + 8):
+        assert (0, col, "N") not in outlets
+        assert (ny - 1, col, "S") in outlets
