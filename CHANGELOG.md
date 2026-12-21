@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.1 — 2026-12-21
+
+### Fixed
+- **Water could drain beside a river entering a flood map.** The built-in
+  solver and SFINCS now close the valley floor beside an entering river.
+  They keep it open beside a river leaving the map. Where the two overlap,
+  the nearer river decides. At Pineville, North Carolina (1 m lidar, the
+  November 2020 flood), SFINCS had stood 1.1 m below the gauge's level for
+  the model's flow and the built-in solver 0.1 m below; now they come 0.25 m
+  and 0.05 m above it, and share 94 % of the flooded land (82 % before).
+- **Negative inflows could take water out of SFINCS maps.** SFINCS now
+  skips them just as the built-in solver does.
+
 ## 1.2.0 — 2026-12-19
 
 ### Added
