@@ -25,9 +25,10 @@ on the real ground:
 3. Water in: each river that enters the area brings its routed flow, spread
    over the low cells beside its entry; the land inside the area adds the
    water the routing passed into its rivers there (recorder.py).
-4. Water out: at normal depth wherever the ground slopes out of the area,
-   and across the valley floor beside every river that leaves it; the edge
-   cells water flows into from outside (where rivers enter) are walls.
+4. Water out: the valley floor along the edge is closed beside a river
+   entering the area and open beside a river leaving it. Where these overlap,
+   the nearer river decides. Elsewhere, water can leave where the ground
+   slopes out. Water leaves at normal depth.
 5. Time: the period around the largest flood entering the area.  The rivers
    are first filled with the flow at its start until they run steady.
 
@@ -53,7 +54,7 @@ MAX_WINDOW_S = 30 * 86400.0
 SPINUP_MAX_S = 48 * 3600.0  # filling the rivers at the starting flow, at most
 FRAME_BYTES = 3.0e8        # depth over time kept for plots and the animation, at most
 EDGE_DEPTH_M = 0.3         # deeper water against a wall edge is reported
-OUTFLOW_SPAN_M = 3000.0    # [m] outflow beside a river leaving: this far along the edge ...
+OUTFLOW_SPAN_M = 3000.0    # [m] valley floor beside a river: this far along the edge ...
 OUTFLOW_DZ = 20.0          # [m] ... and up to this height above the river
 
 
@@ -252,14 +253,9 @@ class Box:
 
     # ── water out ────────────────────────────────────────────────────────────
     def _outflow(self, river_all):
-        """Normal-depth outflow (with the reach slope) at every edge cell where
-        the ground slopes out of the box, and across the valley floor beside
-        every river that leaves it (within OUTFLOW_SPAN_M along the edge and
-        OUTFLOW_DZ above the river: the floodplain there drains sideways to the
-        river, not out).  Edge cells a river flows into from outside, and the
-        cells an entering river is spread over, stay walls, so its water is
-        never drained again at once.  Water leaves only
-        where it is: a dry cell lets nothing out."""
+        """Set normal-depth outlets. A river affects the edge up to
+        OUTFLOW_SPAN_M away and OUTFLOW_DZ above its bed. In a tie the inlet
+        wins. Cells receiving the inflow always stay closed."""
         g, (ny, nx), inwin, lr, lc = self.grid, self.shape, self.inwin, self.lr, self.lc
         z = self.z
 
@@ -291,20 +287,38 @@ class Box:
                 out[(int(lr[i]), int(lc[i]), side)] = float(max(g.slope_reach[i], 1e-4))
         self.ends_inside = 0
         exits = np.flatnonzero(river_all & inwin & ((g.ds < 0) | ~inwin[np.maximum(g.ds, 0)]))
-        span = int(round(OUTFLOW_SPAN_M / self.dx))
-        for i in exits:                                  # the valley floor beside a river leaving
-            side = side_of(i)
-            if side is None:                             # a river ending inside the box
-                self.ends_inside += 1
-                continue
+        span = int(OUTFLOW_SPAN_M / self.dx)
+        nearest = {}
+
+        def valley(i, side, entering):
             r, c = int(lr[i]), int(lc[i])
-            s = float(max(g.slope_reach[i], 1e-4))
             top = z[r, c] + OUTFLOW_DZ
-            for k in range(-span, span + 1):
-                p = (r, c + k) if side in "NS" else (r + k, c)
-                if 0 <= p[0] < ny and 0 <= p[1] < nx and self.inside[p] and z[p] <= top:
-                    key = (int(p[0]), int(p[1]), side)
-                    out[key] = max(out.get(key, 0.0), s)
+            along, length = (c, nx) if side in "NS" else (r, ny)
+            for j in range(max(0, along - span), min(length, along + span + 1)):
+                p = (r, j) if side in "NS" else (j, c)
+                if not self.inside[p] or z[p] > top:
+                    continue
+                distance = abs(j - along)
+                if p not in nearest or distance <= nearest[p]:
+                    nearest[p] = distance
+                    if entering:
+                        fed[p] = True
+                if not entering:
+                    key = (*p, side)
+                    out[key] = max(out.get(key, 0.0), float(g.slope_reach[i]), 1e-4)
+
+        # Visit exits first so only an equally close or closer inlet can close them.
+        for i in exits:
+            side = side_of(i)
+            if side is None:
+                self.ends_inside += 1
+            else:
+                valley(i, side, False)
+        for u in src[inwin[g.ds[src]]]:
+            # Use the side crossed, including a diagonal step into a corner.
+            side = ("N" if lr[u] < 0 else "S" if lr[u] >= ny else
+                    "W" if lc[u] < 0 else "E")
+            valley(g.ds[u], side, True)
         self.outflow = [(r, c, side, s) for (r, c, side), s in sorted(out.items())
                         if self.inside[r, c] and not fed[r, c]]
 
