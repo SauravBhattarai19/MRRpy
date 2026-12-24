@@ -28,15 +28,15 @@ check that no water was lost. It runs offline with your own data, or fetches
 what is missing (elevation, satellite or weather-model rain, soil, land cover),
 so even an ungauged basin can be modelled in minutes.
 
-## What's new in 1.1
+## What's new in 1.2
 
-- **Flood maps by SFINCS.** `INUNDATION_METHOD: sfincs` runs the 2D flood
-  simulation with the free SFINCS program, which is fast on a graphics card.
-  `MRRpy install-sfincs` installs it with one command.
-- **Rain from your own maps.** `PRECIP_METHOD: gridded` reads rain grids from
-  NetCDF files or a stack of GeoTIFFs.
-- **Map projection chosen for you.** `TARGET_CRS_EPSG` now defaults to `auto`,
-  the UTM zone of the outlet.
+- **Soil wetness at the start of the storm, from satellite data.**
+  `VSA_SD_SOURCE: smap` reads NASA's SMAP soil moisture for the hours before the
+  storm, through Earth Engine, so you do not have to guess how wet the soil was.
+- **Curve number from the same data.** `RUNOFF_CN_SOURCE: smap` sets how much
+  rain each cell can hold from the room left in its soil.
+- **Better flood maps on fine ground.** On lidar, 2D and SFINCS maps no longer
+  stand too high, and water no longer drains out beside a river entering the map.
 
 Full list in the [changelog](CHANGELOG.md).
 
