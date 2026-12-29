@@ -29,9 +29,10 @@ Q = \frac{1}{n}\, A\, R^{2/3}\, S^{1/2}
 $$
 
 with $A$ the flow area and $R$ the hydraulic radius ($R \approx h$ for a wide
-sheet of water; for river channels see [5.5](channels.md)). The water balance is
-always closed: a run reports any lost or created water in
-[`mass_balance.csv`](outputs.md#65-the-water-balance).
+sheet of water; for river channels see [5.5](channels.md)). Every run reports
+its water balance in [`mass_balance.csv`](outputs.md#65-the-water-balance). With
+Muskingum–Cunge a closed balance is not proof that no water was created or
+stranded: see below.
 
 ## 5.1 Routing method
 
@@ -72,6 +73,14 @@ variable-parameter form of Ponce & Yevjevich) so the scheme's numerical
 diffusion **equals** the physical diffusion of a flood wave. The peak's
 attenuation therefore doesn't depend on the cell size. Like the kinematic wave it
 has no backwater.
+
+!!! warning "Muskingum–Cunge does not conserve water exactly"
+    Its flows come from the formula above, not from the water each cell holds, so
+    cells can release more than they received, or keep some back on gentle slopes.
+    The balance still closes, because the difference is counted as storage. At the
+    end of a run MRRpy warns if cells hold less than zero water by more than 1 % of
+    the water that entered. It can't detect water kept back. Compare with
+    `diffusive_implicit` when volumes matter.
 
 **Local inertial** (`dynamic`). Keeps the inertia term of the shallow-water
 equations (LISFLOOD-FP; Bates et al. 2010, with de Almeida et al. 2012 flux

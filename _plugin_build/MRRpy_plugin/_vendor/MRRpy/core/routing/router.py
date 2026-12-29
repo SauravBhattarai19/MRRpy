@@ -544,6 +544,7 @@ def run_time_loop(grid_data, cfg):
     _frac_clip_max_dev  = xp.zeros((), dtype=_dtype)
     _frac_clip_peak_t   = xp.zeros((), dtype=_dtype)
     _frac_clip_high_ct  = xp.zeros((), dtype=_dtype)   # steps with >10% wet cells clipped
+    _NEG_STORAGE_WARN   = 0.01   # share of the water in; sound MC runs stay below 0.5 %
     _FRAC_CLIP_HIGH     = 0.10
 
     # ── Runoff-mechanism partition (physical mode only) ──────────────────────
@@ -1180,7 +1181,12 @@ def run_time_loop(grid_data, cfg):
     error_m3   = total_in + storage0_m3 - outflow_m3 - storage
     rel_error  = error_m3 / total_in if total_in > 0 else 0.0
     runoff_ratio = input_m3 / rain_m3 if rain_m3 > 0 else 0.0
-    status     = "PASS" if abs(rel_error) < 1e-6 else "WARN"
+    # The closure error cannot see over-release: MC's signed ledger books it as
+    # negative storage, so check for that separately.
+    neg_m3     = -float(xp.minimum(volume_1d, 0.0).sum().item())
+    neg_frac   = neg_m3 / (total_in + storage0_m3) if total_in + storage0_m3 > 0 else 0.0
+    neg_bad    = neg_frac > _NEG_STORAGE_WARN
+    status     = "PASS" if abs(rel_error) < 1e-6 and not neg_bad else "WARN"
 
     print("\n" + "=" * 60)
     print("MASS BALANCE  (routed water budget)")
@@ -1192,8 +1198,12 @@ def run_time_loop(grid_data, cfg):
     print(f"  Outflow at boundary: {outflow_m3:16.3f} m³")
     print(f"  Storage (end+transit): {storage:14.3f} m³")
     print(f"  Closure error      : {error_m3:16.3f} m³   ({100.0*rel_error:+.2e} % of input)  [{status}]")
-    if status == "WARN":
+    if abs(rel_error) >= 1e-6:
         print("  [WARNING] Mass balance error exceeds 1e-6 — investigate routing/runoff.")
+    if neg_bad:
+        print(f"  [WARN] Cells hold less than zero water: {neg_m3:.3f} m³ in total "
+              f"({100.0*neg_frac:.1f} % of the water in) — they released water they never "
+              f"held, so the outflow may be too high. Compare with diffusive_implicit.")
 
     # ── Runoff-mechanism partition (physical mode only) ──────────────────────
     partition = None
