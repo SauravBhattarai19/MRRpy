@@ -293,7 +293,7 @@ one table. Columns:
 | `input_m3` | water that entered the routing: runoff plus inflow hydrographs |
 | `bc_inflow_m3` | of which, inflow hydrographs |
 | `outflow_m3` | water that left the model |
-| `storage_m3` | water still in the model at the end |
+| `storage_m3` | water still in the model at the end; below zero means [Muskingum–Cunge](routing.md#51-routing-method) released more water than it received |
 | `error_m3`, `rel_error` | the closure error, in m³ and as a fraction of the input (about 1e-15 is machine precision) |
 | `runoff_ratio` | runoff ÷ rain: the share of the rain that ran off |
 | `dunne_m3`, `horton_m3`, `imperv_m3` and `*_frac` | physical runoff by process: saturation excess, infiltration excess, impervious |

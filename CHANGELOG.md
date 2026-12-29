@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Muskingum–Cunge could release more water than it received and still report
+  `PASS`.** The extra outflow was counted as negative storage, so the balance
+  closed. A run now reports `WARN`, with the amount, when cells end up below zero
+  by more than 1 % of the water that entered. Flows are unchanged.
+
 ## 1.2.1 — 2026-12-21
 
 ### Fixed

@@ -435,3 +435,24 @@ def test_implicit_storm_after_dry_spell_conserves_mass(tiny_basin, tmp_path):
         run_pipeline(cfg, on_log=lambda *_: None)
     mb = pd.read_csv(cfg.MASS_BALANCE_CSV).iloc[-1]
     assert abs(float(mb["rel_error"])) < 1e-6
+
+
+@pytest.mark.parametrize("scheme,warns", [("muskingum", True), ("kinematic", False),
+                                          ("diffusive_implicit", False)])
+def test_negative_cell_storage_is_reported(tiny_basin, tmp_path, scheme, warns):
+    """MC's signed ledger closes even when cells release water they never held,
+    so the closure error alone reads PASS; the report must flag it itself."""
+    dem_p, outlet = tiny_basin
+    cfg = Config(DEM_PATH=dem_p, OUTPUT_POINT=outlet, OUTPUT_DIR=str(tmp_path / "out"),
+                 TARGET_CRS_EPSG="EPSG:32645", DELINEATION_ENGINE="pysheds",
+                 PRECIP_METHOD="uniform", RAIN_INTENSITY_MM_HR=20.0, RAIN_DURATION_HOURS=1.0,
+                 RUNOFF_SOURCE="none", ROUTING_SCHEME=scheme,
+                 TOTAL_SIMULATION_TIME_HOURS=6.0, CHANNEL_QBF_M3S=1.0)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        run_pipeline(cfg)
+    log = buf.getvalue()
+    assert abs(float(pd.read_csv(cfg.MASS_BALANCE_CSV).iloc[-1]["rel_error"])) < 1e-6
+    status = re.search(r"Closure error\s*:.*\[(\w+)\]", log).group(1)
+    assert status == ("WARN" if warns else "PASS")
+    assert ("[WARN] Cells hold less than zero water" in log) == warns
